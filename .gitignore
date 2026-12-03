@@ -27,3 +27,6 @@ parking-lots-*.json
 
 # Lab key material (AES-256-GCM encrypted keystore) — never commit.
 /storage/app/keys/
+
+# Local operational credentials — never commit.
+PROJECT_CREDENTIALS.md
