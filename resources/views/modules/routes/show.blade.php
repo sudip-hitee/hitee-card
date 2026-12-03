@@ -132,26 +132,38 @@
             });
 
             const pathCoords = stops.map(stop => [stop.latitude, stop.longitude]);
-            const polyline = L.polyline(pathCoords, {
-                color: 'var(--bs-primary)',
-                weight: 4,
-                opacity: 0.75,
-                dashArray: '6, 8'
-            }).addTo(map);
-            map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+            let polyline = null;
+            map.fitBounds(L.latLngBounds(pathCoords), {padding: [50, 50]});
+
+            function drawPath(coords, source) {
+                if (!polyline) {
+                    polyline = L.polyline(coords, {
+                        color: 'var(--bs-primary)',
+                        weight: 4,
+                        opacity: 0.75
+                    }).addTo(map);
+                } else {
+                    polyline.setLatLngs(coords);
+                }
+                polyline.setStyle({dashArray: source === 'road' ? '' : '6, 8'});
+                map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+            }
 
             if (stops.length > 1) {
                 $.get("{{ route('routes.path', $route) }}", function(response) {
                     if (!response.status || !response.content.coordinates) {
+                        drawPath(pathCoords, 'straight_line');
                         return;
                     }
 
                     const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
                     if (roadCoords.length > 1) {
-                        polyline.setLatLngs(roadCoords);
-                        polyline.setStyle({dashArray: response.content.source === 'road' ? '' : '6, 8'});
-                        map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+                        drawPath(roadCoords, response.content.source);
+                    } else {
+                        drawPath(pathCoords, 'straight_line');
                     }
+                }).fail(function() {
+                    drawPath(pathCoords, 'straight_line');
                 });
             }
 

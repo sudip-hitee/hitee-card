@@ -74,13 +74,22 @@ class RoutePathApiTest extends TestCase
     {
         $this->enableRouting();
         [$bus] = $this->createRoutedBus();
+        $bus->locations()->create([
+            'latitude' => 27.7000,
+            'longitude' => 85.3000,
+            'heading' => 91.25,
+            'speed' => 24.5,
+            'recorded_at' => now(),
+        ]);
 
         $response = $this->getJson('/api/buses/' . $bus->id);
 
         $response->assertStatus(200)
             ->assertJsonPath('content.route.path.source', 'road')
             ->assertJsonPath('content.route.path.distance_km', 4)
-            ->assertJsonPath('content.route.path.duration_min', 10);
+            ->assertJsonPath('content.route.path.duration_min', 10)
+            ->assertJsonPath('content.current_position.heading', 91.25)
+            ->assertJsonPath('content.current_position.speed', 24.5);
 
         $this->assertCount(4, $response->json('content.route.path.coordinates'));
         $this->assertSame(1.5, $response->json('content.route.path.legs.0.distance_km'));

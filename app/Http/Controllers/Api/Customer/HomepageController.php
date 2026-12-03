@@ -293,6 +293,8 @@ class HomepageController extends Controller
             'current_position' => $bus->currentPosition ? [
                 'latitude' => (float) $bus->currentPosition->latitude,
                 'longitude' => (float) $bus->currentPosition->longitude,
+                'heading' => $bus->currentPosition->heading !== null ? (float) $bus->currentPosition->heading : null,
+                'speed' => $bus->currentPosition->speed !== null ? (float) $bus->currentPosition->speed : null,
                 'recorded_at' => $bus->currentPosition->recorded_at->toDateTimeString(),
                 'recorded_at_human' => $bus->currentPosition->recorded_at->diffForHumans(),
             ] : null,

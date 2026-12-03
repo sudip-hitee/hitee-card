@@ -261,25 +261,37 @@
 
         if (routeStops.length > 0) {
             const pathCoords = routeStops.map(s => [s.latitude, s.longitude]);
-            const routePolyline = L.polyline(pathCoords, {
-                color: '#AF1D23',
-                weight: 5,
-                opacity: 0.7,
-                dashArray: '10, 10'
-            }).addTo(map);
+            let routePolyline = null;
+
+            function drawRoutePath(coords, source) {
+                if (!routePolyline) {
+                    routePolyline = L.polyline(coords, {
+                        color: '#AF1D23',
+                        weight: 5,
+                        opacity: 0.7
+                    }).addTo(map);
+                } else {
+                    routePolyline.setLatLngs(coords);
+                }
+                routePolyline.setStyle({dashArray: source === 'road' ? '' : '10, 10'});
+            }
 
             @if($bus->route)
             if (routeStops.length > 1) {
                 $.get("{{ route('routes.path', $bus->route) }}", function(response) {
                     if (!response.status || !response.content.coordinates) {
+                        drawRoutePath(pathCoords, 'straight_line');
                         return;
                     }
 
                     const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
                     if (roadCoords.length > 1) {
-                        routePolyline.setLatLngs(roadCoords);
-                        routePolyline.setStyle({dashArray: response.content.source === 'road' ? '' : '10, 10'});
+                        drawRoutePath(roadCoords, response.content.source);
+                    } else {
+                        drawRoutePath(pathCoords, 'straight_line');
                     }
+                }).fail(function() {
+                    drawRoutePath(pathCoords, 'straight_line');
                 });
             }
             @endif
