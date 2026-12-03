@@ -7,6 +7,7 @@ use App\Models\Bus;
 use App\Models\Parking;
 use App\Models\Route;
 use App\Models\Stop;
+use App\Services\RoutePathService;
 use App\Services\RoutingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -18,6 +19,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
  */
 class MiscController extends Controller
 {
+    /** @var array<int, array<string, mixed>> */
+    private array $routePaths = [];
+
     /**
      * GET /api/misc/nearby
      *
@@ -233,6 +237,8 @@ class MiscController extends Controller
      * GET /api/misc/route-finder
      * 
      * Search for routes connecting two specific stop IDs using smart routing logic.
+     * Leg distances use road-network routing when available and are marked with
+     * distance_source.
      */
     public function routeFinder(Request $request)
     {
@@ -260,6 +266,7 @@ class MiscController extends Controller
                     'direction'  => $leg['route']->direction,
                     'fare_pts'   => (float) $leg['fare'],
                     'distance_km' => round((float) $leg['distance'], 2),
+                    'distance_source' => $this->pathForRoute($leg['route'])['source'],
                     'from_stop'  => $leg['from']->name,
                     'to_stop'    => $leg['to']->name,
                     'intermediates' => $leg['intermediates']->map(fn($s) => $s->name),
@@ -274,6 +281,7 @@ class MiscController extends Controller
     {
         $allStops = Stop::all();
         $allRoutes = Route::with(['stops', 'fares.matrices'])->get();
+        $this->routePaths = app(RoutePathService::class)->forRoutes($allRoutes);
 
         // 1. Find DIRECT paths
         $directPaths = [];
@@ -318,7 +326,7 @@ class MiscController extends Controller
                 
                 $accumulatedDist = 0;
                 for ($i = $uIdx + 1; $i < $stops->count(); $i++) {
-                    $segmentDist = $this->haversine($stops[$i-1]->latitude, $stops[$i-1]->longitude, $stops[$i]->latitude, $stops[$i]->longitude);
+                    $segmentDist = $this->segmentDistance($route, $i - 1);
                     $accumulatedDist += $segmentDist;
                     $cost = $accumulatedDist + $transferPenalty; 
                     $alt = $distances[$u] + $cost;
@@ -383,19 +391,25 @@ class MiscController extends Controller
         $stops = $route->stops->values();
         $startIdx = $stops->search(fn($s) => $s->stop_id == $fromId);
         $endIdx = $stops->search(fn($s) => $s->stop_id == $toId);
-        $dist = 0;
-        for ($i = $startIdx + 1; $i <= $endIdx; $i++) {
-            $dist += $this->haversine($stops[$i-1]->latitude, $stops[$i-1]->longitude, $stops[$i]->latitude, $stops[$i]->longitude);
-        }
-        return $dist;
+
+        return app(RoutePathService::class)->distanceBetweenIndexes(
+            $this->pathForRoute($route),
+            $startIdx,
+            $endIdx
+        );
     }
 
-    private function haversine($lat1, $lon1, $lat2, $lon2)
+    private function pathForRoute(Route $route): array
     {
-        $earthRadius = 6371; // km
-        $dLat = deg2rad($lat2 - $lat1);
-        $dLon = deg2rad($lon2 - $lon1);
-        $a = sin($dLat / 2) * sin($dLat / 2) + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) * sin($dLon / 2);
-        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
+        if (!isset($this->routePaths[$route->id])) {
+            $this->routePaths[$route->id] = app(RoutePathService::class)->forStops($route->stops);
+        }
+
+        return $this->routePaths[$route->id];
+    }
+
+    private function segmentDistance(Route $route, int $segmentIndex): float
+    {
+        return (float) ($this->pathForRoute($route)['legs'][$segmentIndex]['distance_km'] ?? 0);
     }
 }

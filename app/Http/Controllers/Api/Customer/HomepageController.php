@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
 use App\Models\Parking;
+use App\Models\Route as TransitRoute;
+use App\Services\RoutePathService;
 use App\Services\RoutingService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -254,8 +256,14 @@ class HomepageController extends Controller
 
     /**
      * GET /api/buses/{id} (socket)
+     *
+     * route.path is the road-following path through the ordered stops when OSRM
+     * is available; path.source is 'straight_line' when it is not. Pass
+     * include_path=0 when polling only the live position.
+     *
+     * @queryParam include_path boolean (optional) Include route path geometry. Defaults to true.
      */
-    public function showBus($id)
+    public function showBus(Request $request, $id)
     {
         $bus = Bus::with([
             'merchant:id,name', 
@@ -269,6 +277,10 @@ class HomepageController extends Controller
             return apiResponse(false, 'Bus not found', '', 404);
         }
 
+        $includePath = $request->boolean('include_path', true);
+        $routePathService = app(RoutePathService::class);
+        $routePath = $includePath && $bus->route ? $routePathService->forStops($bus->route->stops) : null;
+
         $data = [
             'id'          => $bus->id,
             'name'        => $bus->name,
@@ -281,6 +293,8 @@ class HomepageController extends Controller
             'current_position' => $bus->currentPosition ? [
                 'latitude' => (float) $bus->currentPosition->latitude,
                 'longitude' => (float) $bus->currentPosition->longitude,
+                'heading' => $bus->currentPosition->heading !== null ? (float) $bus->currentPosition->heading : null,
+                'speed' => $bus->currentPosition->speed !== null ? (float) $bus->currentPosition->speed : null,
                 'recorded_at' => $bus->currentPosition->recorded_at->toDateTimeString(),
                 'recorded_at_human' => $bus->currentPosition->recorded_at->diffForHumans(),
             ] : null,
@@ -297,6 +311,7 @@ class HomepageController extends Controller
                     'longitude' => $s->longitude,
                     'order'     => $s->order,
                 ]),
+                'path'      => $routePath ? $routePathService->apiPayload($routePath) : null,
             ] : null,
             'active_fare' => $bus->activeFare ? [
                 'id'             => $bus->activeFare->id,
@@ -311,6 +326,38 @@ class HomepageController extends Controller
         ];
 
         return apiResponse(true, 'Bus details fetched successfully', $data);
+    }
+
+    /**
+     * GET /api/routes/{id}
+     *
+     * Returns a transit route with its ordered stops and road-following path.
+     * path.source is 'straight_line' when the routing backend is unavailable.
+     */
+    public function showRoute($id)
+    {
+        $route = TransitRoute::with('stops')->find($id);
+
+        if (!$route) {
+            return apiResponse(false, 'Route not found', '', 404);
+        }
+
+        $routePathService = app(RoutePathService::class);
+        $routePath = $routePathService->forStops($route->stops);
+
+        return apiResponse(true, 'Route details fetched successfully', [
+            'id' => $route->id,
+            'name' => $route->name,
+            'direction' => $route->direction,
+            'stops' => $route->stops->map(fn($s) => [
+                'id' => $s->id,
+                'name' => $s->stop_name,
+                'latitude' => $s->latitude,
+                'longitude' => $s->longitude,
+                'order' => $s->order,
+            ]),
+            'path' => $routePathService->apiPayload($routePath),
+        ]);
     }
 
     /**

@@ -47,6 +47,7 @@ Route::group([], function () {
     Route::get('/buses/{id}',   [HomepageController::class, 'showBus']);
     Route::get('/parkings',     [HomepageController::class, 'listParkings']);
     Route::get('/parkings/{id}', [HomepageController::class, 'showParking']);
+    Route::get('/routes/{id}',  [HomepageController::class, 'showRoute']);
 });
 
 // Tap Handling — debits real wallets, so it requires a sanctum token.

@@ -260,8 +260,41 @@
         }).addTo(map);
 
         if (routeStops.length > 0) {
-            const latlngs = routeStops.map(s => [s.latitude, s.longitude]);
-            L.polyline(latlngs, {color: '#AF1D23', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(map);
+            const pathCoords = routeStops.map(s => [s.latitude, s.longitude]);
+            let routePolyline = null;
+
+            function drawRoutePath(coords, source) {
+                if (!routePolyline) {
+                    routePolyline = L.polyline(coords, {
+                        color: '#AF1D23',
+                        weight: 5,
+                        opacity: 0.7
+                    }).addTo(map);
+                } else {
+                    routePolyline.setLatLngs(coords);
+                }
+                routePolyline.setStyle({dashArray: source === 'road' ? '' : '10, 10'});
+            }
+
+            @if($bus->route)
+            if (routeStops.length > 1) {
+                $.get("{{ route('routes.path', $bus->route) }}", function(response) {
+                    if (!response.status || !response.content.coordinates) {
+                        drawRoutePath(pathCoords, 'straight_line');
+                        return;
+                    }
+
+                    const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
+                    if (roadCoords.length > 1) {
+                        drawRoutePath(roadCoords, response.content.source);
+                    } else {
+                        drawRoutePath(pathCoords, 'straight_line');
+                    }
+                }).fail(function() {
+                    drawRoutePath(pathCoords, 'straight_line');
+                });
+            }
+            @endif
             
             routeStops.forEach((s, i) => {
                 L.circleMarker([s.latitude, s.longitude], {
@@ -300,7 +333,7 @@
         // Live Location Polling
         const busId = {{ $bus->id }};
         function updateLiveLocation() {
-            $.get(`/api/buses/${busId}`, function(response) {
+            $.get(`/api/buses/${busId}?include_path=0`, function(response) {
                 if (response.status && response.content.current_position) {
                     const pos = response.content.current_position;
                     const newLatLng = new L.LatLng(pos.latitude, pos.longitude);

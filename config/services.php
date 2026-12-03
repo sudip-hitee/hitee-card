@@ -71,6 +71,7 @@ return [
         'profile'   => env('OSRM_PROFILE', 'driving'),
         'timeout'   => env('OSRM_TIMEOUT', 4),
         'cache_ttl' => env('OSRM_CACHE_TTL', 300),
+        'path_cache_ttl' => env('OSRM_PATH_CACHE_TTL', 86400),
     ],
 
 ];

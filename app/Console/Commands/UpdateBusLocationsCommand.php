@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Bus;
-use App\Models\BusLocation;
 use App\Models\RouteStop;
+use App\Services\RoutingService;
 use Illuminate\Console\Command;
 
 class UpdateBusLocationsCommand extends Command
@@ -29,9 +29,9 @@ class UpdateBusLocationsCommand extends Command
     public function handle()
     {
         $busId = $this->option('bus_id');
-        
+
         $query = Bus::where('status', 'active')->whereNotNull('route_id');
-        
+
         if ($busId) {
             $query->where('id', $busId);
         }
@@ -42,6 +42,8 @@ class UpdateBusLocationsCommand extends Command
             $this->info('No active buses found to update.');
             return;
         }
+
+        $movements = [];
 
         foreach ($buses as $bus) {
             $currentPos = $bus->currentPosition;
@@ -89,41 +91,192 @@ class UpdateBusLocationsCommand extends Command
             }
 
             if ($nextStop) {
-                // Move 10-20% of the distance towards the next stop
-                $moveFactor = rand(10, 20) / 100;
-                
-                $newLat = $currentLat + ($nextStop->latitude - $currentLat) * $moveFactor;
-                $newLng = $currentLng + ($nextStop->longitude - $currentLng) * $moveFactor;
+                $movements[] = [
+                    'bus' => $bus,
+                    'current_lat' => (float) $currentLat,
+                    'current_lng' => (float) $currentLng,
+                    'next_stop' => $nextStop,
+                ];
+            }
+        }
 
-                // Add some jitter (approx 5-10 meters)
-                $newLat += (rand(-10, 10) / 100000);
-                $newLng += (rand(-10, 10) / 100000);
+        if ($movements === []) {
+            $this->info('Bus locations updated successfully.');
+            return;
+        }
 
-                $bus->locations()->create([
-                    'latitude' => $newLat,
-                    'longitude' => $newLng,
-                    'recorded_at' => now(),
-                ]);
+        $waypointSets = [];
+        foreach ($movements as $index => $movement) {
+            $waypointSets[$index] = [
+                ['lat' => $movement['current_lat'], 'lng' => $movement['current_lng']],
+                ['lat' => (float) $movement['next_stop']->latitude, 'lng' => (float) $movement['next_stop']->longitude],
+            ];
+        }
 
-                // Also update the Bus model's lat/lng for easy access
-                $bus->update([
-                    'latitude' => $newLat,
-                    'longitude' => $newLng
-                ]);
+        $roadRoutes = app(RoutingService::class)->routesThrough($waypointSets);
 
-                // Broadcast the update
-                try {
-                    broadcast(new \App\Events\BusLocationUpdated(
-                        $bus->id,
-                        $newLat,
-                        $newLng
-                    ));
-                } catch (\Exception $e) {
-                    $this->warn("Broadcast failed for bus {$bus->id}: " . $e->getMessage());
-                }
+        foreach ($movements as $index => $movement) {
+            $bus = $movement['bus'];
+            $currentLat = $movement['current_lat'];
+            $currentLng = $movement['current_lng'];
+            $nextStop = $movement['next_stop'];
+
+            // Move 10-20% of the distance towards the next stop
+            $moveFactor = rand(10, 20) / 100;
+            $roadRoute = $roadRoutes[$index] ?? null;
+
+            if ($roadRoute !== null && count($roadRoute['coordinates'] ?? []) > 1 && (float) $roadRoute['distance_km'] > 0) {
+                $position = $this->pointAlongPath(
+                    $roadRoute['coordinates'],
+                    (float) $roadRoute['distance_km'] * $moveFactor
+                );
+            } else {
+                $position = $this->straightLinePosition($currentLat, $currentLng, (float) $nextStop->latitude, (float) $nextStop->longitude, $moveFactor);
+            }
+
+            $newLat = $position['latitude'];
+            $newLng = $position['longitude'];
+            $heading = $position['heading'];
+
+            $bus->locations()->create([
+                'latitude' => $newLat,
+                'longitude' => $newLng,
+                'heading' => $heading,
+                'recorded_at' => now(),
+            ]);
+
+            // Also update the Bus model's lat/lng for easy access
+            $bus->update([
+                'latitude' => $newLat,
+                'longitude' => $newLng
+            ]);
+
+            // Broadcast the update
+            try {
+                broadcast(new \App\Events\BusLocationUpdated(
+                    $bus->id,
+                    $newLat,
+                    $newLng,
+                    $heading
+                ));
+            } catch (\Exception $e) {
+                $this->warn("Broadcast failed for bus {$bus->id}: " . $e->getMessage());
             }
         }
 
         $this->info('Bus locations updated successfully.');
+    }
+
+    /**
+     * Find the point at a given road distance along a dense route geometry.
+     *
+     * @param  array<int, array{latitude: float, longitude: float}>  $coordinates
+     * @return array{latitude: float, longitude: float, heading: float|null}
+     */
+    private function pointAlongPath(array $coordinates, float $targetDistance): array
+    {
+        $coordinates = array_values($coordinates);
+        $lastIndex = count($coordinates) - 1;
+
+        if ($lastIndex < 1 || $targetDistance <= 0) {
+            return [
+                'latitude' => (float) $coordinates[0]['latitude'],
+                'longitude' => (float) $coordinates[0]['longitude'],
+                'heading' => $lastIndex >= 1 ? $this->bearing(
+                    (float) $coordinates[0]['latitude'],
+                    (float) $coordinates[0]['longitude'],
+                    (float) $coordinates[1]['latitude'],
+                    (float) $coordinates[1]['longitude'],
+                ) : null,
+            ];
+        }
+
+        $travelled = 0.0;
+
+        for ($i = 1; $i <= $lastIndex; $i++) {
+            $from = $coordinates[$i - 1];
+            $to = $coordinates[$i];
+            $segmentDistance = $this->haversine(
+                (float) $from['latitude'],
+                (float) $from['longitude'],
+                (float) $to['latitude'],
+                (float) $to['longitude'],
+            );
+
+            if ($segmentDistance <= 0) {
+                continue;
+            }
+
+            if ($travelled + $segmentDistance >= $targetDistance) {
+                $ratio = ($targetDistance - $travelled) / $segmentDistance;
+
+                return [
+                    'latitude' => (float) $from['latitude'] + ((float) $to['latitude'] - (float) $from['latitude']) * $ratio,
+                    'longitude' => (float) $from['longitude'] + ((float) $to['longitude'] - (float) $from['longitude']) * $ratio,
+                    'heading' => $this->bearing(
+                        (float) $from['latitude'],
+                        (float) $from['longitude'],
+                        (float) $to['latitude'],
+                        (float) $to['longitude'],
+                    ),
+                ];
+            }
+
+            $travelled += $segmentDistance;
+        }
+
+        $beforeLast = $coordinates[$lastIndex - 1];
+        $last = $coordinates[$lastIndex];
+
+        return [
+            'latitude' => (float) $last['latitude'],
+            'longitude' => (float) $last['longitude'],
+            'heading' => $this->bearing(
+                (float) $beforeLast['latitude'],
+                (float) $beforeLast['longitude'],
+                (float) $last['latitude'],
+                (float) $last['longitude'],
+            ),
+        ];
+    }
+
+    /**
+     * Fallback used only when the routing backend is unavailable.
+     *
+     * @return array{latitude: float, longitude: float, heading: float|null}
+     */
+    private function straightLinePosition(float $currentLat, float $currentLng, float $targetLat, float $targetLng, float $moveFactor): array
+    {
+        return [
+            'latitude' => $currentLat + ($targetLat - $currentLat) * $moveFactor,
+            'longitude' => $currentLng + ($targetLng - $currentLng) * $moveFactor,
+            'heading' => $this->bearing($currentLat, $currentLng, $targetLat, $targetLng),
+        ];
+    }
+
+    private function haversine(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadius = 6371;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        $a = sin($dLat / 2) * sin($dLat / 2) + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) * sin($dLon / 2);
+
+        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
+    }
+
+    private function bearing(float $lat1, float $lon1, float $lat2, float $lon2): ?float
+    {
+        if ($lat1 === $lat2 && $lon1 === $lon2) {
+            return null;
+        }
+
+        $lat1 = deg2rad($lat1);
+        $lat2 = deg2rad($lat2);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $y = sin($dLon) * cos($lat2);
+        $x = cos($lat1) * sin($lat2) - sin($lat1) * cos($lat2) * cos($dLon);
+
+        return fmod(rad2deg(atan2($y, $x)) + 360, 360);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Merchant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
+use App\Services\RoutePathService;
 use Illuminate\Http\Request;
 
 /**
@@ -86,6 +87,10 @@ class BusController extends Controller
 
     /**
      * Show Bus Details
+     *
+     * route.path is the road-following path through the ordered stops when OSRM
+     * is available; path.source is 'straight_line' when it is not. Pass
+     * include_path=0 when polling only the live position.
      */
     public function show(Request $request, $id)
     {
@@ -104,6 +109,10 @@ class BusController extends Controller
         if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff) {
             return apiResponse(false, 'You do not have permission to view this bus', null, 403);
         }
+
+        $includePath = $request->boolean('include_path', true);
+        $routePathService = app(RoutePathService::class);
+        $routePath = $includePath && $bus->route ? $routePathService->forStops($bus->route->stops) : null;
 
         $data = [
             'id'          => $bus->id,
@@ -126,6 +135,7 @@ class BusController extends Controller
                     'longitude' => $s->longitude,
                     'order'     => $s->order,
                 ]),
+                'path'      => $routePath ? $routePathService->apiPayload($routePath) : null,
             ] : null,
             'current_position' => $bus->currentPosition ? [
                 'latitude' => $bus->currentPosition->latitude,

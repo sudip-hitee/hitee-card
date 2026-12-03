@@ -350,6 +350,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Route & Fare Management
+    Route::post('/route-path-preview', [RouteController::class, 'pathPreview'])
+        ->middleware('throttle:60,1')
+        ->name('routes.path-preview');
+    Route::get('/routes/{route}/path', [RouteController::class, 'path'])->name('routes.path');
     Route::resource('routes', RouteController::class);
     Route::post('/fares/update-matrix-cell', [FareController::class, 'updateMatrixCell'])->name('fares.update-matrix-cell');
     Route::post('/fares/assign-bus', [FareController::class, 'assignBus'])->name('fares.assign-bus');

@@ -123,19 +123,49 @@
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
         if (stops.length > 0) {
-            const pathCoords = [];
             const markers = [];
 
             stops.forEach((stop, index) => {
                 const coord = [stop.latitude, stop.longitude];
-                pathCoords.push(coord);
-                
                 const marker = L.marker(coord).addTo(map).bindPopup(`<strong>${index + 1}. ${stop.stop_name}</strong>`);
                 markers.push(marker);
             });
 
-            const polyline = L.polyline(pathCoords, {color: 'var(--bs-primary)', weight: 4, opacity: 0.6, dashArray: '1, 10'}).addTo(map);
-            map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+            const pathCoords = stops.map(stop => [stop.latitude, stop.longitude]);
+            let polyline = null;
+            map.fitBounds(L.latLngBounds(pathCoords), {padding: [50, 50]});
+
+            function drawPath(coords, source) {
+                if (!polyline) {
+                    polyline = L.polyline(coords, {
+                        color: 'var(--bs-primary)',
+                        weight: 4,
+                        opacity: 0.75
+                    }).addTo(map);
+                } else {
+                    polyline.setLatLngs(coords);
+                }
+                polyline.setStyle({dashArray: source === 'road' ? '' : '6, 8'});
+                map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+            }
+
+            if (stops.length > 1) {
+                $.get("{{ route('routes.path', $route) }}", function(response) {
+                    if (!response.status || !response.content.coordinates) {
+                        drawPath(pathCoords, 'straight_line');
+                        return;
+                    }
+
+                    const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
+                    if (roadCoords.length > 1) {
+                        drawPath(roadCoords, response.content.source);
+                    } else {
+                        drawPath(pathCoords, 'straight_line');
+                    }
+                }).fail(function() {
+                    drawPath(pathCoords, 'straight_line');
+                });
+            }
 
             $('.focus-on-stop').on('click', function() {
                 const lat = $(this).data('lat');
