@@ -127,7 +127,8 @@ class BusController extends Controller
         if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff && !$isSuperAdmin) abort(403);
         
         $bus->loadCount('ongoingRides');
-        $bus->load('currentPosition');
+        $bus->load(['currentPosition', 'route.stops']);
+
         return view('modules.buses.show', compact('bus'));
     }
 

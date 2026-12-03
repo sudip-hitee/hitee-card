@@ -260,8 +260,29 @@
         }).addTo(map);
 
         if (routeStops.length > 0) {
-            const latlngs = routeStops.map(s => [s.latitude, s.longitude]);
-            L.polyline(latlngs, {color: '#AF1D23', weight: 5, opacity: 0.6, dashArray: '10, 10'}).addTo(map);
+            const pathCoords = routeStops.map(s => [s.latitude, s.longitude]);
+            const routePolyline = L.polyline(pathCoords, {
+                color: '#AF1D23',
+                weight: 5,
+                opacity: 0.7,
+                dashArray: '10, 10'
+            }).addTo(map);
+
+            @if($bus->route)
+            if (routeStops.length > 1) {
+                $.get("{{ route('routes.path', $bus->route) }}", function(response) {
+                    if (!response.status || !response.content.coordinates) {
+                        return;
+                    }
+
+                    const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
+                    if (roadCoords.length > 1) {
+                        routePolyline.setLatLngs(roadCoords);
+                        routePolyline.setStyle({dashArray: response.content.source === 'road' ? '' : '10, 10'});
+                    }
+                });
+            }
+            @endif
             
             routeStops.forEach((s, i) => {
                 L.circleMarker([s.latitude, s.longitude], {
@@ -300,7 +321,7 @@
         // Live Location Polling
         const busId = {{ $bus->id }};
         function updateLiveLocation() {
-            $.get(`/api/buses/${busId}`, function(response) {
+            $.get(`/api/buses/${busId}?include_path=0`, function(response) {
                 if (response.status && response.content.current_position) {
                     const pos = response.content.current_position;
                     const newLatLng = new L.LatLng(pos.latitude, pos.longitude);

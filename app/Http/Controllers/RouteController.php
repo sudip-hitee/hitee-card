@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Route;
 use App\Models\RouteStop;
 use App\Models\User;
+use App\Services\RoutePathService;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
@@ -136,7 +137,32 @@ class RouteController extends Controller
     public function show(Route $route)
     {
         $route->load(['stops.stop', 'buses.merchant']);
+
         return view('modules.routes.show', compact('route'));
+    }
+
+    public function path(Route $route, RoutePathService $pathService)
+    {
+        $route->load('stops');
+        $path = $pathService->forStops($route->stops);
+
+        return apiResponse(true, 'Route path calculated successfully', $pathService->apiPayload($path));
+    }
+
+    public function pathPreview(Request $request, RoutePathService $pathService)
+    {
+        $validated = $request->validate([
+            'waypoints' => 'required|array|min:2|max:100',
+            'waypoints.*.lat' => 'required|numeric|between:-90,90',
+            'waypoints.*.lng' => 'required|numeric|between:-180,180',
+        ]);
+
+        $path = $pathService->forPoints(collect($validated['waypoints'])->map(fn ($point) => [
+            'lat' => (float) $point['lat'],
+            'lng' => (float) $point['lng'],
+        ])->all());
+
+        return apiResponse(true, 'Route path calculated successfully', $pathService->apiPayload($path));
     }
 
     public function edit(Route $route)

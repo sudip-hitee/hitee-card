@@ -54,6 +54,78 @@ class RoutingService
     }
 
     /**
+     * Road-following route through an ordered set of waypoints.
+     *
+     * @param  array<int, array{lat: float, lng: float}>  $waypoints
+     * @return array{coordinates: array<int, array{latitude: float, longitude: float}>, distance_km: float, duration_min: float|null, legs: array<int, array{distance_km: float, duration_min: float|null}>}|null
+     */
+    public function routeThrough(array $waypoints): ?array
+    {
+        return $this->routesThrough([$waypoints])[0] ?? null;
+    }
+
+    /**
+     * Road-following routes for many ordered waypoint sets, fetched concurrently.
+     * Keys are preserved so callers can use route IDs.
+     *
+     * @param  array<array-key, array<int, array{lat: float, lng: float}>>  $waypointSets
+     * @return array<array-key, array<string, mixed>|null>
+     */
+    public function routesThrough(array $waypointSets): array
+    {
+        $results = [];
+        $missing = [];
+
+        foreach ($waypointSets as $key => $waypoints) {
+            $waypoints = $this->normalizeWaypoints($waypoints);
+            if (count($waypoints) < 2 || $this->baseUrl() === '') {
+                $results[$key] = null;
+                continue;
+            }
+
+            $coords = implode(';', array_map(fn ($point) => "{$point['lng']},{$point['lat']}", $waypoints));
+            $ttl = $this->pathCacheTtl();
+            $cacheKey = $this->routeCacheKey($coords);
+
+            if ($ttl > 0 && ($cached = Cache::get($cacheKey)) !== null) {
+                $results[$key] = $cached;
+            } else {
+                $missing[$key] = $coords;
+            }
+        }
+
+        if ($missing === []) {
+            return $results;
+        }
+
+        $profile = config('services.osrm.profile', 'driving');
+        $timeout = (float) config('services.osrm.timeout', 4);
+        $responses = Http::pool(function ($pool) use ($missing, $profile, $timeout) {
+            foreach ($missing as $key => $coords) {
+                $pool->as((string) $key)->timeout($timeout)->get(
+                    "{$this->baseUrl()}/route/v1/{$profile}/{$coords}",
+                    ['overview' => 'full', 'geometries' => 'geojson', 'steps' => 'false']
+                );
+            }
+        }, 5);
+
+        foreach ($missing as $key => $coords) {
+            $response = $responses[$key] ?? null;
+            $route = $response instanceof \Illuminate\Http\Client\Response
+                ? $this->parseRouteResponse($response)
+                : null;
+
+            if ($route !== null && ($ttl = $this->pathCacheTtl()) > 0) {
+                Cache::put($this->routeCacheKey($coords), $route, $ttl);
+            }
+
+            $results[$key] = $route;
+        }
+
+        return $results;
+    }
+
+    /**
      * @param  array<int, array{lat: float, lng: float}>  $destinations
      * @return array<int, array{distance_km: float, duration_min: float|null}|null>|null
      */
@@ -115,6 +187,65 @@ class RoutingService
             'distance_km' => $meters / 1000,
             'duration_min' => isset($durations[$i]) && $durations[$i] !== null ? $durations[$i] / 60 : null,
         ])->all();
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function parseRouteResponse(\Illuminate\Http\Client\Response $response): ?array
+    {
+        if (! $response->ok() || $response->json('code') !== 'Ok') {
+            Log::warning('RoutingService: bad route response', [
+                'status' => $response->status(),
+                'code' => $response->json('code'),
+            ]);
+            return null;
+        }
+
+        $geometry = $response->json('routes.0.geometry.coordinates');
+        if (! is_array($geometry) || count($geometry) < 2) {
+            return null;
+        }
+
+        return [
+            'coordinates' => collect($geometry)
+                ->filter(fn ($coordinate) => is_array($coordinate) && count($coordinate) >= 2)
+                ->map(fn ($coordinate) => [
+                    'latitude' => (float) $coordinate[1],
+                    'longitude' => (float) $coordinate[0],
+                ])->values()->all(),
+            'distance_km' => ((float) $response->json('routes.0.distance', 0)) / 1000,
+            'duration_min' => is_numeric($response->json('routes.0.duration'))
+                ? ((float) $response->json('routes.0.duration')) / 60
+                : null,
+            'legs' => collect($response->json('routes.0.legs') ?? [])->map(fn ($leg) => [
+                'distance_km' => ((float) ($leg['distance'] ?? 0)) / 1000,
+                'duration_min' => isset($leg['duration']) && $leg['duration'] !== null ? ((float) $leg['duration']) / 60 : null,
+            ])->all(),
+        ];
+    }
+
+    /**
+     * @param  array<int, array{lat: float, lng: float}>  $waypoints
+     * @return array<int, array{lat: float, lng: float}>
+     */
+    private function normalizeWaypoints(array $waypoints): array
+    {
+        return collect($waypoints)
+            ->filter(fn ($point) => isset($point['lat'], $point['lng']) && is_numeric($point['lat']) && is_numeric($point['lng']))
+            ->map(fn ($point) => ['lat' => (float) $point['lat'], 'lng' => (float) $point['lng']])
+            ->values()
+            ->all();
+    }
+
+    private function routeCacheKey(string $coords): string
+    {
+        return 'osrm_route:' . md5($this->baseUrl() . '|' . config('services.osrm.profile', 'driving') . '|' . $coords);
+    }
+
+    private function pathCacheTtl(): int
+    {
+        return (int) config('services.osrm.path_cache_ttl', 86400);
     }
 
     private function baseUrl(): string

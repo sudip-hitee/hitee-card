@@ -89,12 +89,51 @@
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
         const markers = [];
-        const polyline = L.polyline([], {color: 'blue'}).addTo(map);
+        const polyline = L.polyline([], {color: 'blue', dashArray: '6, 8'}).addTo(map);
+        let pathRequestId = 0;
+        let pathRequestTimer = null;
 
         function updateMap() {
             const latlngs = markers.map(m => m.getLatLng());
+            pathRequestId++;
             polyline.setLatLngs(latlngs);
+            polyline.setStyle({dashArray: '6, 8'});
             renderTable();
+
+            clearTimeout(pathRequestTimer);
+            pathRequestTimer = setTimeout(updateRoadPath, 250);
+        }
+
+        function updateRoadPath() {
+            if (markers.length < 2) {
+                return;
+            }
+
+            const requestId = pathRequestId;
+            const waypoints = markers.map(m => ({
+                lat: m.getLatLng().lat,
+                lng: m.getLatLng().lng
+            }));
+
+            $.ajax({
+                url: "{{ route('routes.path-preview') }}",
+                method: 'POST',
+                dataType: 'json',
+                data: {
+                    _token: "{{ csrf_token() }}",
+                    waypoints: waypoints
+                }
+            }).done(function(response) {
+                if (requestId !== pathRequestId || !response.status || !response.content.coordinates) {
+                    return;
+                }
+
+                const coordinates = response.content.coordinates.map(point => [point.latitude, point.longitude]);
+                if (coordinates.length > 1) {
+                    polyline.setLatLngs(coordinates);
+                    polyline.setStyle({dashArray: response.content.source === 'road' ? '' : '6, 8'});
+                }
+            });
         }
         
         function addStop(lat, lng, name, id) {

@@ -123,19 +123,37 @@
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
         if (stops.length > 0) {
-            const pathCoords = [];
             const markers = [];
 
             stops.forEach((stop, index) => {
                 const coord = [stop.latitude, stop.longitude];
-                pathCoords.push(coord);
-                
                 const marker = L.marker(coord).addTo(map).bindPopup(`<strong>${index + 1}. ${stop.stop_name}</strong>`);
                 markers.push(marker);
             });
 
-            const polyline = L.polyline(pathCoords, {color: 'var(--bs-primary)', weight: 4, opacity: 0.6, dashArray: '1, 10'}).addTo(map);
+            const pathCoords = stops.map(stop => [stop.latitude, stop.longitude]);
+            const polyline = L.polyline(pathCoords, {
+                color: 'var(--bs-primary)',
+                weight: 4,
+                opacity: 0.75,
+                dashArray: '6, 8'
+            }).addTo(map);
             map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+
+            if (stops.length > 1) {
+                $.get("{{ route('routes.path', $route) }}", function(response) {
+                    if (!response.status || !response.content.coordinates) {
+                        return;
+                    }
+
+                    const roadCoords = response.content.coordinates.map(point => [point.latitude, point.longitude]);
+                    if (roadCoords.length > 1) {
+                        polyline.setLatLngs(roadCoords);
+                        polyline.setStyle({dashArray: response.content.source === 'road' ? '' : '6, 8'});
+                        map.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+                    }
+                });
+            }
 
             $('.focus-on-stop').on('click', function() {
                 const lat = $(this).data('lat');
