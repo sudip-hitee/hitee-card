@@ -6,6 +6,7 @@
     <title>Live Transit Map - Hitee</title>
     <meta name="description" content="Explore Nepal's transit network live: every route, every stop, buses moving in real time across Kathmandu, Bhaktapur, Lalitpur and eastern Nepal.">
     <meta name="robots" content="index, follow">
+    <meta name="color-scheme" content="light">
     <link rel="canonical" href="{{ url('/explore') }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
@@ -166,7 +167,7 @@
 <body>
 
 @if(!$embedded)
-@include('public.header')
+@include('public.header', ['lightSurface' => true])
 @endif
 
 <div class="xp-shell {{ $embedded ? 'embedded' : '' }}">

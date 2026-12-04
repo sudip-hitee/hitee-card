@@ -127,6 +127,7 @@
 
         .rv { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(0.16,1,0.3,1), transform 0.7s cubic-bezier(0.16,1,0.3,1); }
         .rv.on { opacity: 1; transform: none; }
+        .gsap-motion .rv { transition: none; transform: none; }
         @media (prefers-reduced-motion: reduce) {
             .rv { opacity: 1; transform: none; transition: none; }
         }
@@ -161,8 +162,13 @@
         .hero h1 { font-size: clamp(2.5rem, 4.4vw, 3.8rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 750; margin-bottom: 20px; }
         .hero-sub { font-size: 1.1rem; color: var(--ink-mute); max-width: 48ch; margin-bottom: 30px; line-height: 1.6; }
         .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
-        .hero-visual { position: relative; display: flex; justify-content: center; }
-        .hero-visual img { width: min(100%, 520px); height: auto; filter: drop-shadow(0 32px 48px var(--shadow-tint)); }
+        .hero-visual { position: relative; display: flex; justify-content: center; perspective: 1100px; }
+        .hero-card-3d { position: relative; width: min(100%, 520px); transform-style: preserve-3d; will-change: transform; }
+        .hero-card-3d img { width: 100%; height: auto; filter: drop-shadow(0 32px 48px var(--shadow-tint)); border-radius: 12px; }
+        .hero-card-glare { position: absolute; inset: 0; border-radius: 12px; pointer-events: none; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,0.28) 0%, transparent 55%); opacity: 0; transition: opacity 0.3s; mix-blend-mode: screen; }
+        .hero-card-3d:hover .hero-card-glare { opacity: 1; }
+        .hero-glimmer { position: absolute; top: -10%; bottom: -10%; width: 34%; left: -45%; pointer-events: none; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.30), transparent); mix-blend-mode: screen; }
+        @media (prefers-reduced-motion: reduce) { .hero-glimmer, .hero-card-glare { display: none; } }
 
         /* stats band */
         .stats { position: relative; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper-raise); }
@@ -313,16 +319,20 @@
 <header class="hero">
     <div class="wrap hero-grid">
         <div>
-            <div class="eyebrow rv">Hitee Mobility</div>
-            <h1 class="rv" style="transition-delay: 0.06s">Automated fare collection &amp; mobility infrastructure for Nepal.</h1>
-            <p class="hero-sub rv" style="transition-delay: 0.12s">Secure, connected fare collection helping operators move from cash to reliable digital payments, with a live transit map for everyone.</p>
-            <div class="hero-ctas rv" style="transition-delay: 0.18s">
+            <div class="eyebrow hero-anim">Hitee Mobility</div>
+            <h1 class="hero-anim">Automated fare collection &amp; mobility infrastructure for Nepal.</h1>
+            <p class="hero-sub hero-anim">Secure, connected fare collection helping operators move from cash to reliable digital payments, with a live transit map for everyone.</p>
+            <div class="hero-ctas hero-anim">
                 <a href="{{ route('explore') }}" class="btn btn-primary btn-lg">Explore the live map</a>
                 <a href="https://hitee.ai/en/hitee-card" class="btn btn-ghost btn-lg">Partner with us</a>
             </div>
         </div>
-        <div class="hero-visual rv" style="transition-delay: 0.14s">
-            <img src="{{ asset('assets/img/landing/card-hero.webp') }}" alt="The Hitee card: a deep red contactless travel card with NFC symbol, supported transport services and QR code" width="575" height="434" fetchpriority="high" decoding="async">
+        <div class="hero-visual">
+            <div class="hero-card-3d" id="heroCard3d">
+                <img src="{{ asset('assets/img/landing/card-hero.webp') }}" alt="The Hitee card: a deep red contactless travel card with NFC symbol, supported transport services and QR code" width="575" height="434" fetchpriority="high" decoding="async">
+                <div class="hero-card-glare" aria-hidden="true"></div>
+                <div class="hero-glimmer" aria-hidden="true"></div>
+            </div>
         </div>
     </div>
 </header>
@@ -569,6 +579,8 @@
     </div>
 </footer>
 
+<script src="{{ asset('assets/vendor/gsap/gsap.min.js') }}"></script>
+<script src="{{ asset('assets/vendor/gsap/ScrollTrigger.min.js') }}"></script>
 <script>
 (function () {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -578,15 +590,81 @@
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('on');
-                io.unobserve(entry.target);
+    var hasGsap = typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined' && !reduce;
+    if (hasGsap) {
+        gsap.registerPlugin(ScrollTrigger);
+
+        /* Hero text sequence, slide-in like hitee.ai */
+        gsap.fromTo('.hero-anim',
+            { opacity: 0, x: -30 },
+            { opacity: 1, x: 0, duration: 1, stagger: 0.1, ease: 'expo.out' });
+
+        /* Dramatic elastic card entry, then slow idle wobble */
+        var card3d = document.getElementById('heroCard3d');
+        if (card3d) {
+            gsap.fromTo(card3d,
+                { opacity: 0, scale: 0.82, rotateY: 38, rotateX: -16, x: 90 },
+                { opacity: 1, scale: 1, rotateY: 0, rotateX: 0, x: 0, duration: 1.5, ease: 'elastic.out(1, 0.55)', delay: 0.25,
+                  onComplete: function () {
+                      gsap.to(card3d, { rotateY: 4, rotateX: 2.5, duration: 6, repeat: -1, yoyo: true, ease: 'sine.inOut' });
+                  }
+                });
+
+            /* Pointer-driven 3D tilt with glare tracking */
+            var glare = card3d.querySelector('.hero-card-glare');
+            card3d.addEventListener('mousemove', function (e) {
+                var rect = card3d.getBoundingClientRect();
+                var px = (e.clientX - rect.left) / rect.width;
+                var py = (e.clientY - rect.top) / rect.height;
+                gsap.to(card3d, { rotateX: (py - 0.5) * -13, rotateY: (px - 0.5) * 13, duration: 0.35, ease: 'power2.out', overwrite: 'auto' });
+                if (glare) {
+                    glare.style.setProperty('--gx', (px * 100) + '%');
+                    glare.style.setProperty('--gy', (py * 100) + '%');
+                }
+            });
+            card3d.addEventListener('mouseleave', function () {
+                gsap.to(card3d, { rotateX: 0, rotateY: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)', overwrite: 'auto' });
+            });
+
+            /* Periodic glimmer sweep across the card */
+            var glimmer = card3d.querySelector('.hero-glimmer');
+            if (glimmer) {
+                setInterval(function () {
+                    gsap.fromTo(glimmer, { left: '-45%' }, { left: '115%', duration: 1.2, ease: 'power1.inOut' });
+                }, 6000);
             }
+        }
+
+        /* Magnetic nav links, same physics as hitee.ai */
+        document.querySelectorAll('.nav-links a, .nav-brand').forEach(function (link) {
+            link.addEventListener('mousemove', function (e) {
+                var rect = link.getBoundingClientRect();
+                gsap.to(link, { x: (e.clientX - rect.left - rect.width / 2) * 0.3, y: (e.clientY - rect.top - rect.height / 2) * 0.3, duration: 0.4, ease: 'power2.out' });
+            });
+            link.addEventListener('mouseleave', function () {
+                gsap.to(link, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1, 0.3)' });
+            });
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-    document.querySelectorAll('.rv').forEach(function (el) { io.observe(el); });
+
+        /* Scroll reveals driven by ScrollTrigger, corporate timing */
+        gsap.utils.toArray('.rv').forEach(function (el) {
+            gsap.fromTo(el,
+                { opacity: 0, y: 30 },
+                { opacity: 1, y: 0, duration: 0.6, ease: 'power1.out',
+                  scrollTrigger: { trigger: el, start: 'top 92%', toggleActions: 'play none none none' } });
+        });
+    } else {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('on');
+                    io.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+        document.querySelectorAll('.rv').forEach(function (el) { io.observe(el); });
+        document.querySelectorAll('.hero-anim').forEach(function (el) { el.classList.add('on'); });
+    }
 
     var counters = document.querySelectorAll('[data-count]');
     var cio = new IntersectionObserver(function (entries) {
