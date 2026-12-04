@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Services\Transit;
+
+use App\Models\Route;
+use App\Models\Stop;
+use App\Services\RoutePathService;
+use Illuminate\Support\Facades\Storage;
+
+class TransitRouteCache
+{
+    public const STORAGE_PATH = 'transit/route-finder.json';
+
+    /** @return array<string, mixed> */
+    public function load(): array
+    {
+        if (Storage::exists(self::STORAGE_PATH)) {
+            $data = json_decode((string) Storage::get(self::STORAGE_PATH), true);
+            if (is_array($data) && isset($data['stops'], $data['routes'])) {
+                return $data;
+            }
+        }
+
+        return $this->refresh();
+    }
+
+    /** @return array<string, mixed> */
+    public function refresh(): array
+    {
+        $stops = Stop::orderBy('id')->get();
+        $routes = Route::with(['stops', 'fares.matrices'])->orderBy('id')->get();
+        $paths = app(RoutePathService::class)->legMetadataForRoutes($routes);
+
+        $data = [
+            'version' => 1,
+            'generated_at' => now()->toIso8601String(),
+            'stops' => $stops->mapWithKeys(fn ($stop) => [
+                $stop->id => [
+                    'id' => (int) $stop->id,
+                    'name' => $stop->name,
+                    'latitude' => (float) $stop->latitude,
+                    'longitude' => (float) $stop->longitude,
+                ],
+            ])->all(),
+            'routes' => $routes->map(function ($route) use ($paths) {
+                $path = $paths[$route->id] ?? ['source' => 'straight_line', 'distance_km' => 0, 'duration_min' => null, 'legs' => []];
+
+                return [
+                    'id' => (int) $route->id,
+                    'name' => $route->name,
+                    'direction' => $route->direction,
+                    'stops' => $route->stops->map(fn ($stop) => [
+                        'route_stop_id' => (int) $stop->id,
+                        'stop_id' => (int) $stop->stop_id,
+                        'name' => $stop->stop_name,
+                        'latitude' => (float) $stop->latitude,
+                        'longitude' => (float) $stop->longitude,
+                        'order' => (int) $stop->order,
+                    ])->values()->all(),
+                    'fares' => $route->fares->map(fn ($fare) => [
+                        'id' => (int) $fare->id,
+                        'status' => $fare->status,
+                        'effective_from' => $fare->effective_from ? (string) $fare->effective_from : null,
+                        'matrices' => $fare->matrices->map(fn ($matrix) => [
+                            'from_route_stop_id' => (int) $matrix->from_stop_id,
+                            'to_route_stop_id' => (int) $matrix->to_stop_id,
+                            'amount' => (float) $matrix->amount,
+                        ])->values()->all(),
+                    ])->values()->all(),
+                    'path' => [
+                        'source' => $path['source'] ?? 'straight_line',
+                        'distance_km' => (float) ($path['distance_km'] ?? 0),
+                        'duration_min' => $path['duration_min'] ?? null,
+                        'legs' => collect($path['legs'] ?? [])->map(fn ($leg) => [
+                            'distance_km' => (float) ($leg['distance_km'] ?? 0),
+                            'duration_min' => $leg['duration_min'] ?? null,
+                        ])->values()->all(),
+                    ],
+                ];
+            })->values()->all(),
+        ];
+
+        Storage::put(self::STORAGE_PATH, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        return $data;
+    }
+
+    public function path(): string
+    {
+        return Storage::path(self::STORAGE_PATH);
+    }
+}

@@ -1,46 +1,50 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AuditController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SocialAuthController;
-use App\Http\Controllers\LangController;
-use App\Http\Controllers\StopController;
-use App\Http\Controllers\ThemeController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\RoleController;
-use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\BalanceController;
+use App\Http\Controllers\BannerController;
+use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\BusController;
+use App\Http\Controllers\CardApplicationController;
+use App\Http\Controllers\CardController;
+use App\Http\Controllers\CardReaderController;
+use App\Http\Controllers\DocsLandingController;
+use App\Http\Controllers\FareController;
+use App\Http\Controllers\LangController;
+use App\Http\Controllers\LogController;
+use App\Http\Controllers\ParkingAttributeController;
 use App\Http\Controllers\ParkingController;
 use App\Http\Controllers\ParkingImportController;
-use App\Http\Controllers\CardController;
+use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\SupportController;
-use App\Http\Controllers\RouteController;
-use App\Http\Controllers\FareController;
-use App\Http\Controllers\SearchController;
-use App\Http\Controllers\BalanceController;
-use App\Http\Controllers\ActivityLogController;
-use App\Http\Controllers\RouteFinderController;
-use App\Http\Controllers\ParkingAttributeController;
 use App\Http\Controllers\RideController;
-use App\Http\Controllers\StaffController;
-use App\Http\Controllers\BannerController;
-use App\Http\Controllers\SettingController;
-use App\Http\Controllers\CardApplicationController;
-use App\Http\Controllers\CardReaderController;
-use App\Http\Controllers\SubscriptionModelController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\RouteController;
+use App\Http\Controllers\RouteFinderController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ServicePartnerController;
-use App\Http\Controllers\AuditController;
-use App\Http\Controllers\LogController;
-use App\Models\User;
+use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StopController;
+use App\Http\Controllers\SubscriptionModelController;
+use App\Http\Controllers\SupportController;
+use App\Http\Controllers\ThemeController;
+use App\Http\Controllers\UserController;
 use App\Models\Bus;
-use App\Models\Parking;
 use App\Models\Card;
-use App\Models\BalanceIn;
-use App\Models\BalanceOut;
-use Illuminate\Support\Facades\Route;
+use App\Models\Parking;
+use App\Models\ServicePartner;
+use App\Models\SupportRequest;
+use App\Models\User;
+use App\Services\RoutingService;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Public Routes
@@ -50,7 +54,7 @@ Route::get('/', function () {
 });
 
 // API Documentation Landing Page
-Route::get('/docs/api', \App\Http\Controllers\DocsLandingController::class)->name('docs.landing');
+Route::get('/docs/api', DocsLandingController::class)->name('docs.landing');
 
 // Authentication Routes
 Route::controller(LoginController::class)->group(function () {
@@ -73,7 +77,7 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
     $user = User::findOrFail($id);
 
     // 1. Validate Hash
-    if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+    if (! hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
         return redirect()->route('login')->with('error', 'The verification link is invalid.');
     }
 
@@ -82,6 +86,7 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
         if ($user->status == User::STATUS_PENDING) {
             $user->update(['status' => User::STATUS_ACTIVE]);
         }
+
         return redirect()->route('login')->with('info', 'Your email is already verified. You can sign in to the app.');
     }
 
@@ -103,8 +108,9 @@ Route::post('/email/resend', function (Request $request) {
     $request->validate(['phone_number' => 'required|string']);
     $user = User::where('phone_number', $request->phone_number)->first();
 
-    if ($user && !$user->hasVerifiedEmail()) {
+    if ($user && ! $user->hasVerifiedEmail()) {
         $user->sendEmailVerificationNotification();
+
         return back()->with('success', 'Verification link sent to your registered email!');
     }
 
@@ -113,11 +119,12 @@ Route::post('/email/resend', function (Request $request) {
 
 Route::post('/email/verification-notification', function (Request $request) {
     $request->user()->sendEmailVerificationNotification();
+
     return back()->with('message', 'Verification link sent!');
 })->middleware(['auth', 'throttle:6,1'])->name('verification.send');
 
 // Forgot Password Routes
-Route::controller(\App\Http\Controllers\Auth\ForgotPasswordController::class)->group(function () {
+Route::controller(ForgotPasswordController::class)->group(function () {
     Route::get('/forgot-password', 'showLinkRequestForm')->name('password.request');
     Route::post('/forgot-password', 'sendResetLinkEmail')->name('password.email');
     Route::get('/reset-password/{token}', 'showResetForm')->name('password.reset');
@@ -139,15 +146,16 @@ Route::middleware(['auth'])->group(function () {
 
         if ($user->status != User::STATUS_ACTIVE) {
             auth()->logout();
+
             return redirect()->route('login')->with('warning', 'Your account is not active.');
         }
 
         $userCount = User::count();
         $cardCount = Card::count();
 
-        $busesQuery = Bus::query();
+        $busesQuery = Bus::fleetBacked();
         $parkingsQuery = Parking::query();
-        $servicePartnersQuery = \App\Models\ServicePartner::query();
+        $servicePartnersQuery = ServicePartner::query();
 
         if ($user->hasRole('merchant')) {
             $busesQuery->where('merchant_id', $user->id);
@@ -164,7 +172,7 @@ Route::middleware(['auth'])->group(function () {
         $busCount = (clone $busesQuery)->count();
         $parkingCount = (clone $parkingsQuery)->count();
         $servicePartnerCount = (clone $servicePartnersQuery)->count();
-        $openSupportCount = \App\Models\SupportRequest::where('status', 'open')->count();
+        $openSupportCount = SupportRequest::where('status', 'open')->count();
 
         $buses = $busesQuery->with(['route.stops'])->get(['id', 'name', 'bus_number', 'latitude', 'longitude', 'route_id']);
         $parkings = $parkingsQuery->get(['id', 'name', 'location', 'latitude', 'longitude']);
@@ -178,17 +186,19 @@ Route::middleware(['auth'])->group(function () {
     // straight-line distance flagged as such when routing is unavailable.
     Route::get('/dashboard/nearby-assets', function (Request $request) {
         $request->validate([
-            'lat'    => 'required|numeric',
-            'lng'    => 'required|numeric',
+            'lat' => 'required|numeric',
+            'lng' => 'required|numeric',
             'radius' => 'nullable|numeric',
+            'type' => 'nullable|string|in:all,bus,parking',
         ]);
 
         $lat = (float) $request->lat;
         $lng = (float) $request->lng;
         $radius = max(0.1, min((float) ($request->radius ?? 5), 50));
+        $type = (string) $request->get('type', 'all');
 
         $user = auth()->user();
-        $busesQuery = Bus::query()->whereNotNull('latitude')->whereNotNull('longitude');
+        $busesQuery = Bus::fleetBacked()->whereNotNull('latitude')->whereNotNull('longitude');
         $parkingsQuery = Parking::query()->whereNotNull('latitude')->whereNotNull('longitude');
 
         if ($user->hasRole('merchant')) {
@@ -204,27 +214,29 @@ Route::middleware(['auth'])->group(function () {
             $dLng = deg2rad($itemLng - $lng);
             $a = sin($dLat / 2) ** 2
                 + cos(deg2rad($lat)) * cos(deg2rad($itemLat)) * sin($dLng / 2) ** 2;
+
             return 2 * 6371 * asin(min(1, sqrt($a)));
         };
 
         $toAsset = fn ($model, $type) => [
-            'id'        => $model->id,
-            'name'      => $model->name,
-            'type'      => $type,
-            'latitude'  => (float) $model->latitude,
+            'id' => $model->id,
+            'name' => $model->name,
+            'type' => $type,
+            'latitude' => (float) $model->latitude,
             'longitude' => (float) $model->longitude,
         ];
 
         $assets = collect($busesQuery->get(['id', 'name', 'latitude', 'longitude'])->map(fn ($b) => $toAsset($b, 'bus'))->all())
             ->merge($parkingsQuery->get(['id', 'name', 'latitude', 'longitude'])->map(fn ($p) => $toAsset($p, 'parking'))->all())
-            ->map(function ($a) use ($haversine, $radius) {
+            ->map(function ($a) use ($haversine) {
                 $a['straight_distance'] = $haversine($a['latitude'], $a['longitude']);
+
                 return $a;
             })
-            ->filter(fn ($a) => $a['straight_distance'] <= $radius)
+            ->filter(fn ($a) => ($type === 'all' || $a['type'] === $type) && $a['straight_distance'] <= $radius)
             ->values();
 
-        $legs = app(\App\Services\RoutingService::class)->distancesFrom(
+        $legs = app(RoutingService::class)->distancesFrom(
             $lat,
             $lng,
             $assets->map(fn ($a) => ['lat' => $a['latitude'], 'lng' => $a['longitude']])->all()
@@ -242,6 +254,7 @@ Route::middleware(['auth'])->group(function () {
             $a['duration_min'] = isset($leg['duration_min']) ? round($leg['duration_min'], 1) : null;
             $a['distance_source'] = $leg !== null ? 'road' : 'straight_line';
             unset($a['straight_distance']);
+
             return $a;
         })->filter()->values();
 
@@ -262,10 +275,10 @@ Route::middleware(['auth'])->group(function () {
         // Audit & Reports
         Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit/pending-approval', [AuditController::class, 'pendingApproval'])->name('audit.pending-approval');
-        Route::get('/audit/without-cards',    [AuditController::class, 'withoutCards'])->name('audit.without-cards');
-        Route::get('/audit/low-balance',      [AuditController::class, 'lowBalance'])->name('audit.low-balance');
+        Route::get('/audit/without-cards', [AuditController::class, 'withoutCards'])->name('audit.without-cards');
+        Route::get('/audit/low-balance', [AuditController::class, 'lowBalance'])->name('audit.low-balance');
         Route::get('/audit/unverified-email', [AuditController::class, 'unverifiedEmail'])->name('audit.unverified-email');
-        Route::get('/audit/orphan-cards',     [AuditController::class, 'orphanCards'])->name('audit.orphan-cards');
+        Route::get('/audit/orphan-cards', [AuditController::class, 'orphanCards'])->name('audit.orphan-cards');
 
         // Global Settings
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
@@ -305,7 +318,7 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // Broadcast Management
-        Route::controller(\App\Http\Controllers\BroadcastController::class)->group(function () {
+        Route::controller(BroadcastController::class)->group(function () {
             Route::get('/broadcast', 'index')->name('broadcast.index');
             Route::get('/broadcast/create', 'create')->name('broadcast.create');
             Route::post('/broadcast/store', 'store')->name('broadcast.store');
@@ -316,8 +329,9 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // User Impersonation
-        Route::get('/impersonate/take/{id}', function($id) {
+        Route::get('/impersonate/take/{id}', function ($id) {
             auth()->user()->impersonate(User::findOrFail($id));
+
             return redirect()->route('dashboard');
         })->name('impersonate');
 
@@ -338,8 +352,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Stop Impersonation
-    Route::get('/impersonate/leave', function() {
+    Route::get('/impersonate/leave', function () {
         auth()->user()->leaveImpersonation();
+
         return redirect()->route('users.index');
     })->name('impersonate.leave');
 

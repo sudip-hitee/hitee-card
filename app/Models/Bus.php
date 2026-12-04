@@ -2,15 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-use Illuminate\Database\Eloquent\SoftDeletes;
-
 use App\Traits\HasMedia;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Bus extends Model
 {
-    use SoftDeletes, HasMedia;
+    use HasMedia, SoftDeletes;
+
     protected $fillable = ['name', 'bus_number', 'total_capacity', 'hwid', 'status', 'merchant_id', 'latitude', 'longitude', 'route_id', 'active_fare_id', 'fleet_vehicle_id'];
 
     protected $appends = ['featured_image_url'];
@@ -24,6 +24,12 @@ class Bus extends Model
         'latitude' => 'float',
         'longitude' => 'float',
     ];
+
+    /** Buses backed by the live Hitee Fleets integration, rather than demo/simulator records. */
+    public function scopeFleetBacked(Builder $query): Builder
+    {
+        return $query->whereNotNull('fleet_vehicle_id');
+    }
 
     public function ongoingRides()
     {

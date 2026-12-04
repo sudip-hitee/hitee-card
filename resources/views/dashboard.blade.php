@@ -333,7 +333,14 @@
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Nearby Assets (5km)</h5>
-                <button id="refreshNearby" class="btn btn-sm btn-outline-primary"><i class="bx bx-refresh"></i> Refresh</button>
+                <div class="d-flex align-items-center gap-2">
+                    <select id="nearbyType" class="form-select form-select-sm" style="width: auto;" aria-label="Nearby asset type">
+                        <option value="all">Buses & parking</option>
+                        <option value="bus">Buses only</option>
+                        <option value="parking">Parking only</option>
+                    </select>
+                    <button id="refreshNearby" class="btn btn-sm btn-outline-primary"><i class="bx bx-refresh"></i> Refresh</button>
+                </div>
             </div>
             <div class="card-body">
                 <div id="nearby-status" class="alert alert-info py-2 mb-3">
@@ -549,7 +556,8 @@
             const processNearby = (userLat, userLng) => {
                 $('#nearby-status').html('<i class="bx bx-loader-alt bx-spin me-2"></i> Finding nearby assets...');
 
-                const url = `{{ route('dashboard.nearby-assets') }}?lat=${userLat}&lng=${userLng}&radius=5`;
+                const assetType = $('#nearbyType').val() || 'all';
+                const url = `{{ route('dashboard.nearby-assets') }}?lat=${userLat}&lng=${userLng}&radius=5&type=${assetType}`;
                 fetch(url)
                     .then(r => { if (!r.ok) throw new Error('nearby failed'); return r.json(); })
                     .then(data => renderNearby(data.assets))
@@ -632,6 +640,7 @@
             detectLocation();
 
             $('#refreshNearby').on('click', detectLocation);
+            $('#nearbyType').on('change', detectLocation);
 
         } catch (e) { console.error("Customer map error:", e); }
         @endif

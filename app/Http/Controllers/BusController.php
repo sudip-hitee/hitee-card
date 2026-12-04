@@ -2,68 +2,73 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Bus;
-use App\Models\User;
 use App\Http\Requests\StoreBusRequest;
 use App\Http\Requests\UpdateBusRequest;
+use App\Models\Bus;
+use App\Models\Ride;
+use App\Models\Route;
+use App\Models\Tap;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Yajra\DataTables\Facades\DataTables;
 
 class BusController extends Controller
 {
     /**
      * Display a listing of the resource.
-     * 
+     *
      * Handles DataTable AJAX requests and initial page load.
      */
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Bus::with(['merchant', 'route'])->latest();
-            
+            $query = Bus::fleetBacked()->with(['merchant', 'route'])->latest();
+
             // Limit buses to merchant's own if they are a merchant
             if (auth()->user()->hasRole('merchant')) {
                 $query->where('merchant_id', auth()->id());
             } elseif (auth()->user()->hasRole('staff')) {
                 $user = auth()->user();
-                $query->where(function($q) use ($user) {
+                $query->where(function ($q) use ($user) {
                     $q->whereIn('merchant_id', $user->merchants->pluck('id'))
-                      ->orWhereHas('assignedStaff', function($sq) use ($user) {
-                          $sq->where('user_id', $user->id);
-                      });
+                        ->orWhereHas('assignedStaff', function ($sq) use ($user) {
+                            $sq->where('user_id', $user->id);
+                        });
                 });
             }
 
             return DataTables::of($query)
                 ->addIndexColumn()
-                ->editColumn('name', function($row) {
+                ->editColumn('name', function ($row) {
                     return '<div class="d-flex align-items-center">
-                                <img src="' . $row->featured_image_url . '" alt="Bus" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover;">
-                                <span>' . $row->name . '</span>
+                                <img src="'.$row->featured_image_url.'" alt="Bus" class="rounded-circle me-2" style="width: 40px; height: 40px; object-fit: cover;">
+                                <span>'.$row->name.'</span>
                             </div>';
                 })
-                ->addColumn('route_name', fn($row) => $row->route->name ?? 'N/A')
-                ->editColumn('status', function($row) {
+                ->addColumn('route_name', fn ($row) => $row->route->name ?? 'N/A')
+                ->editColumn('status', function ($row) {
                     $class = $row->status === 'active' ? 'bg-label-success' : 'bg-label-secondary';
-                    return '<span class="badge ' . $class . '">' . __('messages.' . $row->status) . '</span>';
+
+                    return '<span class="badge '.$class.'">'.__('messages.'.$row->status).'</span>';
                 })
-                ->editColumn('created_at', function($row){
+                ->editColumn('created_at', function ($row) {
                     return formatDate($row->created_at);
                 })
-                ->addColumn('action', function($row){
+                ->addColumn('action', function ($row) {
                     $canEdit = auth()->user()->hasRole('super-admin', 'merchant', 'staff');
                     $canDelete = auth()->user()->hasRole('super-admin');
-                    
+
                     $actions = '<div class="d-flex justify-content-center">';
                     // View Button
                     $actions .= '<a href="'.route('buses.show', $row->id).'" class="btn btn-icon btn-sm btn-dark me-1" title="View"><i class="bx bx-show"></i></a>';
-                    
+
                     // Toggle Status
                     if ($canEdit) {
                         $icon = $row->status === 'active' ? 'bx-block' : 'bx-check-circle';
                         $btnClass = $row->status === 'active' ? 'btn-warning' : 'btn-success';
                         $title = $row->status === 'active' ? 'Deactivate' : 'Activate';
-                        
+
                         $actions .= '<form action="'.route('buses.toggle-status', $row->id).'" method="POST" style="display:inline-block">
                                         '.csrf_field().'
                                         <button type="submit" class="btn btn-icon btn-sm '.$btnClass.' me-1" title="'.$title.'"><i class="bx '.$icon.'"></i></button>
@@ -73,7 +78,7 @@ class BusController extends Controller
                     // Edit Button or Request Change
                     if (auth()->user()->hasRole('super-admin')) {
                         $actions .= '<a href="'.route('buses.edit', $row->id).'" class="btn btn-icon btn-sm btn-primary me-1" title="Edit"><i class="bx bx-edit-alt"></i></a>';
-                    } else if (auth()->user()->hasRole('merchant', 'staff')) {
+                    } elseif (auth()->user()->hasRole('merchant', 'staff')) {
                         $actions .= '<button type="button" class="btn btn-sm btn-outline-primary btn-request-change" data-id="'.$row->id.'" data-type="bus" title="Request Change">Request Change</button>';
                     }
                     // Delete Button
@@ -85,6 +90,7 @@ class BusController extends Controller
                                     </form>';
                     }
                     $actions .= '</div>';
+
                     return $actions;
                 })
                 ->rawColumns(['name', 'status', 'action'])
@@ -99,13 +105,16 @@ class BusController extends Controller
      */
     public function toggleStatus(Bus $bus)
     {
+        abort_unless($bus->fleet_vehicle_id, 404);
         $user = auth()->user();
         $isOwner = $user->hasRole('merchant') && $bus->merchant_id == $user->id;
         $isMerchantStaff = $user->hasRole('staff') && $user->merchants()->where('merchant_id', $bus->merchant_id)->exists();
         $isAssignedStaff = $user->hasRole('staff') && $bus->assignedStaff()->where('user_id', $user->id)->exists();
         $isSuperAdmin = $user->hasRole('super-admin');
 
-        if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff && !$isSuperAdmin) abort(403);
+        if (! $isOwner && ! $isMerchantStaff && ! $isAssignedStaff && ! $isSuperAdmin) {
+            abort(403);
+        }
 
         $bus->status = $bus->status === 'active' ? 'inactive' : 'active';
         $bus->save();
@@ -118,14 +127,17 @@ class BusController extends Controller
      */
     public function show(Bus $bus)
     {
+        abort_unless($bus->fleet_vehicle_id, 404);
         $user = auth()->user();
         $isOwner = $user->hasRole('merchant') && $bus->merchant_id == $user->id;
         $isMerchantStaff = $user->hasRole('staff') && $user->merchants()->where('merchant_id', $bus->merchant_id)->exists();
         $isAssignedStaff = $user->hasRole('staff') && $bus->assignedStaff()->where('user_id', $user->id)->exists();
         $isSuperAdmin = $user->hasRole('super-admin');
 
-        if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff && !$isSuperAdmin) abort(403);
-        
+        if (! $isOwner && ! $isMerchantStaff && ! $isAssignedStaff && ! $isSuperAdmin) {
+            abort(403);
+        }
+
         $bus->loadCount('ongoingRides');
         $bus->load(['currentPosition', 'route.stops']);
 
@@ -138,23 +150,30 @@ class BusController extends Controller
     public function create()
     {
         // Only super-admins can create buses usually
-        if (!auth()->user()->hasRole('super-admin')) abort(403);
-        
-        $bus = new Bus();
-        $merchants = User::whereHas('roles', function($q){ $q->where('slug', 'merchant'); })->get();
-        $routes = \App\Models\Route::all();
+        if (! auth()->user()->hasRole('super-admin')) {
+            abort(403);
+        }
+
+        $bus = new Bus;
+        $merchants = User::whereHas('roles', function ($q) {
+            $q->where('slug', 'merchant');
+        })->get();
+        $routes = Route::all();
+
         return view('modules.buses.create', compact('bus', 'merchants', 'routes'));
     }
 
     /**
      * Store a newly created resource in storage.
-     * 
+     *
      * Uses StoreBusRequest for validation.
      */
     public function store(StoreBusRequest $request)
     {
         // Only super-admins can store buses
-        if (!auth()->user()->hasRole('super-admin')) abort(403);
+        if (! auth()->user()->hasRole('super-admin')) {
+            abort(403);
+        }
 
         $bus = Bus::create($request->validated());
 
@@ -178,34 +197,43 @@ class BusController extends Controller
      */
     public function edit(Bus $bus)
     {
+        abort_unless($bus->fleet_vehicle_id, 404);
         $user = auth()->user();
         $isOwner = $user->hasRole('merchant') && $bus->merchant_id == $user->id;
         $isMerchantStaff = $user->hasRole('staff') && $user->merchants()->where('merchant_id', $bus->merchant_id)->exists();
         $isAssignedStaff = $user->hasRole('staff') && $bus->assignedStaff()->where('user_id', $user->id)->exists();
         $isSuperAdmin = $user->hasRole('super-admin');
 
-        if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff && !$isSuperAdmin) abort(403);
-        
-        $merchants = User::whereHas('roles', function($q){ $q->where('slug', 'merchant'); })->get();
-        $routes = \App\Models\Route::all();
+        if (! $isOwner && ! $isMerchantStaff && ! $isAssignedStaff && ! $isSuperAdmin) {
+            abort(403);
+        }
+
+        $merchants = User::whereHas('roles', function ($q) {
+            $q->where('slug', 'merchant');
+        })->get();
+        $routes = Route::all();
+
         return view('modules.buses.edit', compact('bus', 'merchants', 'routes'));
     }
 
     /**
      * Update the specified resource in storage.
-     * 
+     *
      * Uses UpdateBusRequest for validation.
      */
     public function update(UpdateBusRequest $request, Bus $bus)
     {
+        abort_unless($bus->fleet_vehicle_id, 404);
         $user = auth()->user();
         $isOwner = $user->hasRole('merchant') && $bus->merchant_id == $user->id;
         $isMerchantStaff = $user->hasRole('staff') && $user->merchants()->where('merchant_id', $bus->merchant_id)->exists();
         $isAssignedStaff = $user->hasRole('staff') && $bus->assignedStaff()->where('user_id', $user->id)->exists();
         $isSuperAdmin = $user->hasRole('super-admin');
 
-        if (!$isOwner && !$isMerchantStaff && !$isAssignedStaff && !$isSuperAdmin) abort(403);
-        
+        if (! $isOwner && ! $isMerchantStaff && ! $isAssignedStaff && ! $isSuperAdmin) {
+            abort(403);
+        }
+
         $data = [
             'name' => $request->name,
             'total_capacity' => $request->total_capacity,
@@ -243,16 +271,20 @@ class BusController extends Controller
      */
     public function destroy(Bus $bus)
     {
-        if (!auth()->user()->hasRole('super-admin')) abort(403);
-        
-        $hasRides = \App\Models\Ride::where('reference_type', Bus::class)->where('reference_id', $bus->id)->exists();
-        $hasTaps = \App\Models\Tap::where('reference_type', Bus::class)->where('reference_id', $bus->id)->exists();
+        abort_unless($bus->fleet_vehicle_id, 404);
+        if (! auth()->user()->hasRole('super-admin')) {
+            abort(403);
+        }
+
+        $hasRides = Ride::where('reference_type', Bus::class)->where('reference_id', $bus->id)->exists();
+        $hasTaps = Tap::where('reference_type', Bus::class)->where('reference_id', $bus->id)->exists();
 
         if ($hasRides || $hasTaps || $bus->merchantIncomes()->exists()) {
             return redirect()->back()->with('error', 'Cannot delete bus because it has associated transaction history or active rides.');
         }
 
         $bus->delete();
+
         return redirect()->route('buses.index')->with('success', 'Bus deleted successfully.');
     }
 
@@ -261,14 +293,16 @@ class BusController extends Controller
      */
     public function updateAllLocations(Request $request)
     {
-        if (!auth()->user()->hasRole('super-admin')) abort(403);
+        if (! auth()->user()->hasRole('super-admin')) {
+            abort(403);
+        }
 
         $params = [];
         if ($request->has('bus_id')) {
             $params['--bus_id'] = $request->bus_id;
         }
 
-        \Illuminate\Support\Facades\Artisan::call('bus:update-locations', $params);
+        Artisan::call('bus:update-locations', $params);
 
         return redirect()->back()->with('success', 'Bus locations updated successfully.');
     }

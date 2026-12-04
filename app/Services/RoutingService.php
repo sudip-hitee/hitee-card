@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -26,8 +27,8 @@ class RoutingService
      *
      * @param  array<int, array{lat: float, lng: float}>  $destinations
      * @return array<int, array{distance_km: float, duration_min: float|null}|null>|null
-     *         One entry per destination (a null entry means that destination
-     *         is unroutable), or null when the backend is unavailable.
+     *                                                                                   One entry per destination (a null entry means that destination
+     *                                                                                   is unroutable), or null when the backend is unavailable.
      */
     public function distancesFrom(float $originLat, float $originLng, array $destinations): ?array
     {
@@ -71,7 +72,7 @@ class RoutingService
      * @param  array<array-key, array<int, array{lat: float, lng: float}>>  $waypointSets
      * @return array<array-key, array<string, mixed>|null>
      */
-    public function routesThrough(array $waypointSets): array
+    public function routesThrough(array $waypointSets, bool $includeGeometry = true): array
     {
         $results = [];
         $missing = [];
@@ -80,6 +81,7 @@ class RoutingService
             $waypoints = $this->normalizeWaypoints($waypoints);
             if (count($waypoints) < 2 || $this->baseUrl() === '') {
                 $results[$key] = null;
+
                 continue;
             }
 
@@ -100,19 +102,19 @@ class RoutingService
 
         $profile = config('services.osrm.profile', 'driving');
         $timeout = (float) config('services.osrm.timeout', 4);
-        $responses = Http::pool(function ($pool) use ($missing, $profile, $timeout) {
+        $responses = Http::pool(function ($pool) use ($missing, $profile, $timeout, $includeGeometry) {
             foreach ($missing as $key => $coords) {
                 $pool->as((string) $key)->timeout($timeout)->get(
                     "{$this->baseUrl()}/route/v1/{$profile}/{$coords}",
-                    ['overview' => 'full', 'geometries' => 'geojson', 'steps' => 'false']
+                    ['overview' => $includeGeometry ? 'full' : 'false', 'geometries' => 'geojson', 'steps' => 'false']
                 );
             }
         }, 5);
 
         foreach ($missing as $key => $coords) {
             $response = $responses[$key] ?? null;
-            $route = $response instanceof \Illuminate\Http\Client\Response
-                ? $this->parseRouteResponse($response)
+            $route = $response instanceof Response
+                ? $this->parseRouteResponse($response, $includeGeometry)
                 : null;
 
             if ($route !== null && ($ttl = $this->pathCacheTtl()) > 0) {
@@ -138,7 +140,7 @@ class RoutingService
         $destIndexes = implode(';', range(1, count($destinations)));
 
         $ttl = (int) config('services.osrm.cache_ttl', 300);
-        $cacheKey = 'osrm_table:' . md5(config('services.osrm.profile', 'driving') . '|' . $coords);
+        $cacheKey = 'osrm_table:'.md5(config('services.osrm.profile', 'driving').'|'.$coords);
 
         if ($ttl > 0 && ($cached = Cache::get($cacheKey)) !== null) {
             return $cached;
@@ -169,6 +171,7 @@ class RoutingService
                 ]);
         } catch (\Throwable $e) {
             Log::warning('RoutingService: request failed', ['error' => $e->getMessage()]);
+
             return null;
         }
 
@@ -177,6 +180,7 @@ class RoutingService
                 'status' => $response->status(),
                 'code' => $response->json('code'),
             ]);
+
             return null;
         }
 
@@ -192,28 +196,29 @@ class RoutingService
     /**
      * @return array<string, mixed>|null
      */
-    private function parseRouteResponse(\Illuminate\Http\Client\Response $response): ?array
+    private function parseRouteResponse(Response $response, bool $includeGeometry = true): ?array
     {
         if (! $response->ok() || $response->json('code') !== 'Ok') {
             Log::warning('RoutingService: bad route response', [
                 'status' => $response->status(),
                 'code' => $response->json('code'),
             ]);
+
             return null;
         }
 
         $geometry = $response->json('routes.0.geometry.coordinates');
-        if (! is_array($geometry) || count($geometry) < 2) {
+        if ($includeGeometry && (! is_array($geometry) || count($geometry) < 2)) {
             return null;
         }
 
         return [
-            'coordinates' => collect($geometry)
+            'coordinates' => $includeGeometry ? collect($geometry)
                 ->filter(fn ($coordinate) => is_array($coordinate) && count($coordinate) >= 2)
                 ->map(fn ($coordinate) => [
                     'latitude' => (float) $coordinate[1],
                     'longitude' => (float) $coordinate[0],
-                ])->values()->all(),
+                ])->values()->all() : [],
             'distance_km' => ((float) $response->json('routes.0.distance', 0)) / 1000,
             'duration_min' => is_numeric($response->json('routes.0.duration'))
                 ? ((float) $response->json('routes.0.duration')) / 60
@@ -240,7 +245,7 @@ class RoutingService
 
     private function routeCacheKey(string $coords): string
     {
-        return 'osrm_route:' . md5($this->baseUrl() . '|' . config('services.osrm.profile', 'driving') . '|' . $coords);
+        return 'osrm_route:'.md5($this->baseUrl().'|'.config('services.osrm.profile', 'driving').'|'.$coords);
     }
 
     private function pathCacheTtl(): int

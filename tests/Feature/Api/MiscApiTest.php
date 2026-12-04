@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\Bus;
+use App\Models\Parking;
 use App\Models\Route;
 use App\Models\Stop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
 use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
 
 class MiscApiTest extends TestCase
 {
@@ -48,7 +50,7 @@ class MiscApiTest extends TestCase
         $stop3 = Stop::create(['name' => 'Stop C', 'latitude' => 27.7200, 'longitude' => 85.3200]);
 
         $route = Route::create(['name' => 'Route 1', 'direction' => 'inbound', 'status' => 'active']);
-        
+
         // Attach stops to route
         $route->stops()->createMany([
             ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
@@ -56,11 +58,13 @@ class MiscApiTest extends TestCase
             ['stop_id' => $stop3->id, 'stop_name' => $stop3->name, 'latitude' => $stop3->latitude, 'longitude' => $stop3->longitude, 'order' => 3],
         ]);
 
+        $this->artisan('transit:refresh-route-cache');
+
         $response = $this->getJson("/api/misc/route-finder?from_stop_id={$stop1->id}&to_stop_id={$stop3->id}");
 
         $response->assertStatus(200)
             ->assertJsonStructure(['status', 'content' => [['total_fare_pts', 'legs']]]);
-        
+
         $this->assertNotEmpty($response->json('content'));
         $this->assertEquals('Route 1', $response->json('content.0.legs.0.route_name'));
     }
@@ -82,7 +86,7 @@ class MiscApiTest extends TestCase
                 'status' => false,
             ])
             ->assertJsonStructure([
-                'content' => ['from_stop_id', 'to_stop_id']
+                'content' => ['from_stop_id', 'to_stop_id'],
             ]);
 
         // Same stop
@@ -93,7 +97,7 @@ class MiscApiTest extends TestCase
 
     /**
      * Test nearby API endpoint.
-     * 
+     *
      * @return void
      */
     public function test_can_fetch_nearby_items()
@@ -102,17 +106,18 @@ class MiscApiTest extends TestCase
         Sanctum::actingAs($user);
 
         // Create a bus nearby (Kalanki)
-        \App\Models\Bus::create([
+        Bus::create([
             'name' => 'Kalanki Express',
             'bus_number' => 'BA 1 PA 1234',
             'hwid' => 'BUS-001',
             'status' => 'active',
+            'fleet_vehicle_id' => 1001,
             'latitude' => 27.6939,
-            'longitude' => 85.2817
+            'longitude' => 85.2817,
         ]);
 
         // Create a parking nearby (Kalanki)
-        $parking = \App\Models\Parking::create([
+        $parking = Parking::create([
             'name' => 'Kalanki Parking',
             'location' => 'Kalanki Chowk',
             'status' => 'opened',
@@ -132,13 +137,14 @@ class MiscApiTest extends TestCase
         ]);
 
         // Create a bus far away (Koteshwor - ~6km away)
-        \App\Models\Bus::create([
+        Bus::create([
             'name' => 'Koteshwor Bus',
             'bus_number' => 'BA 2 PA 5678',
             'hwid' => 'BUS-002',
             'status' => 'active',
+            'fleet_vehicle_id' => 1002,
             'latitude' => 27.6756,
-            'longitude' => 85.3460
+            'longitude' => 85.3460,
         ]);
 
         // Request nearby items within 1km of Kalanki
@@ -148,7 +154,7 @@ class MiscApiTest extends TestCase
             ->assertJsonStructure([
                 'status',
                 'content' => ['buses', 'parkings'],
-                'paginate' => ['buses', 'parkings']
+                'paginate' => ['buses', 'parkings'],
             ]);
 
         $this->assertCount(1, $response->json('content.buses'));
@@ -174,7 +180,7 @@ class MiscApiTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        \App\Models\Parking::create([
+        Parking::create([
             'name' => 'Verified Parking',
             'location' => 'Kalanki Chowk',
             'status' => 'opened',
@@ -183,7 +189,7 @@ class MiscApiTest extends TestCase
             'is_hitee_verified' => true,
         ]);
 
-        \App\Models\Parking::create([
+        Parking::create([
             'name' => 'Unverified Parking',
             'location' => 'Kalanki Chowk',
             'status' => 'opened',
@@ -197,5 +203,65 @@ class MiscApiTest extends TestCase
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('content.parkings'));
         $this->assertEquals('Verified Parking', $response->json('content.parkings.0.name'));
+    }
+
+    public function test_route_finder_uses_route_stop_fare_matrix_and_formats_fares(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Stop A', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Stop B', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $stop3 = Stop::create(['name' => 'Stop C', 'latitude' => 27.7200, 'longitude' => 85.3200]);
+        $route = Route::create(['name' => 'Fare Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+            ['stop_id' => $stop3->id, 'stop_name' => $stop3->name, 'latitude' => $stop3->latitude, 'longitude' => $stop3->longitude, 'order' => 3],
+        ]);
+        $routeStops = $route->stops()->orderBy('order')->get();
+        $fare = $route->fares()->create([
+            'name' => 'Approved fare',
+            'status' => 'approved',
+            'effective_from' => now()->subDay(),
+        ]);
+        $fare->matrices()->create([
+            'from_stop_id' => $routeStops[0]->id,
+            'to_stop_id' => $routeStops[2]->id,
+            'amount' => 25.50,
+        ]);
+
+        $this->artisan('transit:refresh-route-cache');
+        $response = $this->getJson("/api/misc/route-finder?from_stop_id={$stop1->id}&to_stop_id={$stop3->id}");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.total_fare_pts', 25.5)
+            ->assertJsonPath('content.0.total_fare.amount', 25.5)
+            ->assertJsonPath('content.0.total_fare.formatted', '25.5 pts')
+            ->assertJsonPath('content.0.total_fare.complete', true)
+            ->assertJsonPath('content.0.legs.0.fare_available', true)
+            ->assertJsonPath('content.0.legs.0.from_stop_id', $stop1->id)
+            ->assertJsonPath('content.0.legs.0.to_stop_id', $stop3->id);
+    }
+
+    public function test_route_finder_marks_missing_fares_unavailable_instead_of_free(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Stop A', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Stop B', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'No Fare Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+
+        $this->artisan('transit:refresh-route-cache');
+        $response = $this->getJson("/api/misc/route-finder?from_stop_id={$stop1->id}&to_stop_id={$stop2->id}");
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.total_fare_pts', null)
+            ->assertJsonPath('content.0.total_fare.formatted', 'Fare unavailable')
+            ->assertJsonPath('content.0.total_fare.complete', false)
+            ->assertJsonPath('content.0.legs.0.fare_available', false);
     }
 }

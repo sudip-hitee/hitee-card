@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services\Transit;
+
+use SplPriorityQueue;
+
+class RouteFinderService
+{
+    public function __construct(private TransitRouteCache $cache) {}
+
+    /** @return array<int, array<string, mixed>> */
+    public function find(int $fromStopId, int $toStopId): array
+    {
+        $data = $this->cache->load();
+        if (! isset($data['stops'][$fromStopId], $data['stops'][$toStopId])) {
+            // A stop created after the last manual refresh should not make the endpoint fail.
+            $data = $this->cache->refresh();
+        }
+
+        $options = $this->journeyOptions($data, $fromStopId, $toStopId);
+
+        return array_map(fn (array $option) => $this->apiOption($option), array_slice($options, 0, 5));
+    }
+
+    /** @return array<int, array<int, array<string, mixed>>> */
+    private function journeyOptions(array $data, int $startStopId, int $endStopId): array
+    {
+        $routes = $data['routes'];
+        $directPaths = [];
+
+        foreach ($routes as $route) {
+            $stopIds = $this->routeStopIds($route);
+            $startIndex = array_search($startStopId, $stopIds, true);
+            $endIndex = array_search($endStopId, $stopIds, true);
+            if ($startIndex !== false && $endIndex !== false && $startIndex < $endIndex) {
+                $directPaths[] = [$this->leg($data, $route, $startStopId, $endStopId)];
+            }
+        }
+
+        $transferPenalty = 5.0;
+        $distances = array_fill_keys(array_map('intval', array_keys($data['stops'])), INF);
+        $distances[$startStopId] = 0.0;
+        $predecessors = [];
+        $queue = new SplPriorityQueue;
+        $queue->insert($startStopId, 0);
+
+        while (! $queue->isEmpty()) {
+            $u = (int) $queue->extract();
+            if ($u === $endStopId) {
+                break;
+            }
+
+            foreach ($routes as $route) {
+                $stopIds = $this->routeStopIds($route);
+                $uIndex = array_search($u, $stopIds, true);
+                if ($uIndex === false) {
+                    continue;
+                }
+
+                $accumulatedDistance = 0.0;
+                for ($i = $uIndex + 1; $i < count($stopIds); $i++) {
+                    $accumulatedDistance += (float) ($route['path']['legs'][$i - 1]['distance_km'] ?? 0);
+                    $target = $stopIds[$i];
+                    $alt = $distances[$u] + $accumulatedDistance + $transferPenalty;
+
+                    if ($alt < ($distances[$target] ?? INF)) {
+                        $distances[$target] = $alt;
+                        $predecessors[$target] = ['from' => $u, 'route' => $route];
+                        $queue->insert($target, -$alt);
+                    }
+                }
+            }
+        }
+
+        $transferPath = [];
+        $current = $endStopId;
+        $guard = 0;
+        while (isset($predecessors[$current]) && $guard++ < 100) {
+            $step = $predecessors[$current];
+            array_unshift($transferPath, $this->leg($data, $step['route'], (int) $step['from'], (int) $current));
+            $current = (int) $step['from'];
+        }
+
+        $options = $directPaths;
+        if (count($transferPath) > 1) {
+            $options[] = $transferPath;
+        }
+
+        $unique = [];
+        foreach ($options as $option) {
+            $key = implode('-', array_map(fn (array $leg) => $leg['route']['id'].':'.$leg['from']['id'].'-'.$leg['to']['id'], $option));
+            $unique[$key] ??= $option;
+        }
+
+        return array_values($unique);
+    }
+
+    /** @return array<string, mixed> */
+    private function leg(array $data, array $route, int $fromStopId, int $toStopId): array
+    {
+        $stopIds = $this->routeStopIds($route);
+        $startIndex = array_search($fromStopId, $stopIds, true);
+        $endIndex = array_search($toStopId, $stopIds, true);
+        $fare = $this->fareForLeg($route, $fromStopId, $toStopId);
+        $distance = 0.0;
+        for ($i = $startIndex + 1; $i <= $endIndex; $i++) {
+            $distance += (float) ($route['path']['legs'][$i - 1]['distance_km'] ?? 0);
+        }
+
+        return [
+            'route' => ['id' => $route['id'], 'name' => $route['name'], 'direction' => $route['direction']],
+            'from' => $data['stops'][$fromStopId],
+            'to' => $data['stops'][$toStopId],
+            'fare' => $fare,
+            'distance' => $distance,
+            'distance_source' => $route['path']['source'],
+            'intermediates' => array_slice(array_column($route['stops'], 'name'), $startIndex + 1, max(0, $endIndex - $startIndex - 1)),
+        ];
+    }
+
+    private function fareForLeg(array $route, int $fromStopId, int $toStopId): ?float
+    {
+        $routeStopByStopId = [];
+        foreach ($route['stops'] as $stop) {
+            $routeStopByStopId[(int) $stop['stop_id']] = (int) $stop['route_stop_id'];
+        }
+        $fromRouteStopId = $routeStopByStopId[$fromStopId] ?? null;
+        $toRouteStopId = $routeStopByStopId[$toStopId] ?? null;
+        if (! $fromRouteStopId || ! $toRouteStopId) {
+            return null;
+        }
+
+        $fares = collect($route['fares'] ?? [])
+            ->where('status', 'approved')
+            ->sortByDesc(fn (array $fare) => $fare['effective_from'] ?? '');
+        foreach ($fares as $fare) {
+            foreach ($fare['matrices'] as $matrix) {
+                if ((int) $matrix['from_route_stop_id'] === $fromRouteStopId && (int) $matrix['to_route_stop_id'] === $toRouteStopId) {
+                    return (float) $matrix['amount'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<int, int> */
+    private function routeStopIds(array $route): array
+    {
+        return array_map('intval', array_column($route['stops'], 'stop_id'));
+    }
+
+    /** @param  array<int, array<string, mixed>>  $option */
+    private function apiOption(array $option): array
+    {
+        $fares = array_column($option, 'fare');
+        $complete = ! in_array(null, $fares, true);
+        $totalFare = $complete ? array_sum($fares) : null;
+
+        return [
+            'total_fare_pts' => $totalFare,
+            'total_fare' => $this->farePayload($totalFare, $complete),
+            'total_distance_km' => round((float) array_sum(array_column($option, 'distance')), 2),
+            'legs' => array_map(function (array $leg) {
+                return [
+                    'route_id' => $leg['route']['id'],
+                    'route_name' => $leg['route']['name'],
+                    'direction' => $leg['route']['direction'],
+                    'fare_pts' => $leg['fare'],
+                    'fare' => $this->farePayload($leg['fare'], $leg['fare'] !== null),
+                    'fare_available' => $leg['fare'] !== null,
+                    'distance_km' => round((float) $leg['distance'], 2),
+                    'distance_source' => $leg['distance_source'],
+                    'from_stop_id' => $leg['from']['id'],
+                    'from_stop' => $leg['from']['name'],
+                    'to_stop_id' => $leg['to']['id'],
+                    'to_stop' => $leg['to']['name'],
+                    'intermediates' => $leg['intermediates'],
+                ];
+            }, $option),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function farePayload(?float $amount, bool $complete): array
+    {
+        return [
+            'amount' => $amount,
+            'unit' => 'pts',
+            'complete' => $complete,
+            'formatted' => $amount === null ? 'Fare unavailable' : $this->formatAmount($amount).' pts',
+        ];
+    }
+
+    private function formatAmount(float $amount): string
+    {
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
+    }
+}

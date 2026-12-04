@@ -22,9 +22,12 @@ class RoadDistanceApiTest extends TestCase
 
     // ~0.13km straight-line between these two points (Kalanki area)
     private const ORIGIN_LAT = 27.6939;
+
     private const ORIGIN_LNG = 85.2817;
-    private const DEST_LAT   = 27.6940;
-    private const DEST_LNG   = 85.2818;
+
+    private const DEST_LAT = 27.6940;
+
+    private const DEST_LNG = 85.2818;
 
     private function enableRouting(array $distancesMeters, array $durationsSeconds = []): void
     {
@@ -34,7 +37,7 @@ class RoadDistanceApiTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'osrm.test/*' => Http::response([
-                'code'      => 'Ok',
+                'code' => 'Ok',
                 'distances' => [$distancesMeters],
                 'durations' => [$durationsSeconds],
             ]),
@@ -57,13 +60,13 @@ class RoadDistanceApiTest extends TestCase
 
         // Excluded by road radius even though it sits inside the straight-line radius
         $response = $this->getJson(
-            '/api/parkings?latitude=' . self::ORIGIN_LAT . '&longitude=' . self::ORIGIN_LNG . '&radius=0.5'
+            '/api/parkings?latitude='.self::ORIGIN_LAT.'&longitude='.self::ORIGIN_LNG.'&radius=0.5'
         );
         $response->assertStatus(200);
         $this->assertCount(0, $response->json('content'));
 
         $response = $this->getJson(
-            '/api/parkings?latitude=' . self::ORIGIN_LAT . '&longitude=' . self::ORIGIN_LNG . '&radius=1'
+            '/api/parkings?latitude='.self::ORIGIN_LAT.'&longitude='.self::ORIGIN_LNG.'&radius=1'
         );
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('content'));
@@ -88,7 +91,7 @@ class RoadDistanceApiTest extends TestCase
         Http::fake(['*' => Http::response('service unavailable', 503)]);
 
         $response = $this->getJson(
-            '/api/parkings?latitude=' . self::ORIGIN_LAT . '&longitude=' . self::ORIGIN_LNG . '&radius=1'
+            '/api/parkings?latitude='.self::ORIGIN_LAT.'&longitude='.self::ORIGIN_LNG.'&radius=1'
         );
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('content'));
@@ -105,6 +108,7 @@ class RoadDistanceApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-RD-01',
             'status' => 'active',
+            'fleet_vehicle_id' => 1001,
             'latitude' => self::DEST_LAT,
             'longitude' => self::DEST_LNG,
         ]);
@@ -112,13 +116,13 @@ class RoadDistanceApiTest extends TestCase
         $this->enableRouting([2000], [600]);
 
         $response = $this->getJson(
-            '/api/buses?latitude=' . self::ORIGIN_LAT . '&longitude=' . self::ORIGIN_LNG . '&radius=1'
+            '/api/buses?latitude='.self::ORIGIN_LAT.'&longitude='.self::ORIGIN_LNG.'&radius=1'
         );
         $response->assertStatus(200);
         $this->assertCount(0, $response->json('content'));
 
         $response = $this->getJson(
-            '/api/buses?latitude=' . self::ORIGIN_LAT . '&longitude=' . self::ORIGIN_LNG . '&radius=3'
+            '/api/buses?latitude='.self::ORIGIN_LAT.'&longitude='.self::ORIGIN_LNG.'&radius=3'
         );
         $response->assertStatus(200);
         $this->assertCount(1, $response->json('content'));
@@ -136,6 +140,7 @@ class RoadDistanceApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-RD-02',
             'status' => 'active',
+            'fleet_vehicle_id' => 1002,
             'latitude' => self::DEST_LAT,
             'longitude' => self::DEST_LNG,
         ]);
@@ -152,7 +157,7 @@ class RoadDistanceApiTest extends TestCase
         $this->enableRouting([900, 800], [360, 480]);
 
         $response = $this->getJson(
-            '/api/misc/nearby?lat=' . self::ORIGIN_LAT . '&long=' . self::ORIGIN_LNG . '&radius=1'
+            '/api/misc/nearby?lat='.self::ORIGIN_LAT.'&long='.self::ORIGIN_LNG.'&radius=1'
         );
         $response->assertStatus(200);
         $this->assertEquals(0.9, $response->json('content.buses.0.distance_km'));
@@ -160,7 +165,7 @@ class RoadDistanceApiTest extends TestCase
         $this->assertEquals(0.8, $response->json('content.parkings.0.distance_km'));
 
         $response = $this->getJson(
-            '/api/misc/nearby?lat=' . self::ORIGIN_LAT . '&long=' . self::ORIGIN_LNG . '&radius=0.5'
+            '/api/misc/nearby?lat='.self::ORIGIN_LAT.'&long='.self::ORIGIN_LNG.'&radius=0.5'
         );
         $response->assertStatus(200);
         $this->assertCount(0, $response->json('content.buses'));
