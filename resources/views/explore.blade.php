@@ -40,7 +40,7 @@
 
         /* top bar */
         .xp-top { height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--raise); border-bottom: 1px solid var(--line); position: relative; z-index: 600; }
-        .xp-top img { height: 26px; }
+        .xp-top img { height: 30px; width: auto; display: block; }
         .xp-title { font-weight: 650; font-size: 0.98rem; }
         .xp-title span { color: var(--ink-mute); font-weight: 450; }
         .xp-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
@@ -138,7 +138,10 @@
 
 @if(!$embedded)
 <div class="xp-top">
-    <a href="{{ url('/') }}"><img src="{{ asset('assets/img/hitee/logo-nav.png') }}" alt="Hitee"></a>
+    <a href="{{ url('/') }}" aria-label="Hitee home"><picture>
+        <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
+        <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility">
+    </picture></a>
     <div class="xp-title">Live transit map <span>every route, every stop, buses in real time</span></div>
     <div class="xp-end">
         @guest

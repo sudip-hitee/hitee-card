@@ -66,6 +66,13 @@
             font-style: normal;
             font-display: swap;
         }
+        @font-face {
+            font-family: 'Source Sans 3';
+            src: url('{{ asset('assets/fonts/landing/sourcesans3-var.woff2') }}') format('woff2');
+            font-weight: 200 900;
+            font-style: normal;
+            font-display: swap;
+        }
 
         :root {
             --ink: #171717;
@@ -78,6 +85,8 @@
             --crimson: #A51C30;
             --crimson-deep: #7D1424;
             --crimson-wash: #FDF0F2;
+            --btn-primary-bg: #171717;
+            --btn-primary-fg: #ffffff;
             --shadow-tint: rgba(60, 22, 25, 0.10);
         }
         @media (prefers-color-scheme: dark) {
@@ -92,6 +101,8 @@
                 --crimson: #D13B51;
                 --crimson-deep: #A51C30;
                 --crimson-wash: #2D1A1D;
+                --btn-primary-bg: #ecedee;
+                --btn-primary-fg: #171717;
                 --shadow-tint: rgba(0, 0, 0, 0.35);
             }
         }
@@ -101,11 +112,14 @@
         @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
         body {
-            font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+            font-family: 'Source Sans 3', system-ui, -apple-system, sans-serif;
             background: var(--paper);
             color: var(--ink);
             line-height: 1.55;
             -webkit-font-smoothing: antialiased;
+        }
+        h1, h2, h3, h4, .btn, .eyebrow, .nav-links a, .nav-signin, .num, .no, .cap-status, .faq-q {
+            font-family: 'Outfit', system-ui, -apple-system, sans-serif;
         }
         img { max-width: 100%; display: block; }
         a { color: inherit; text-decoration: none; }
@@ -121,7 +135,7 @@
         .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 64px; display: flex; align-items: center; transition: background 0.25s, border-color 0.25s; border-bottom: 1px solid transparent; }
         .nav.scrolled { background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom-color: var(--line); }
         .nav-in { display: flex; align-items: center; width: 100%; gap: 28px; }
-        .nav-logo { height: 30px; width: auto; }
+        .nav-logo { height: 34px; width: auto; }
         .nav-links { display: flex; gap: 26px; margin-left: 12px; }
         .nav-links a { font-size: 0.92rem; font-weight: 500; color: var(--ink-soft); transition: color 0.15s; }
         .nav-links a:hover { color: var(--ink); }
@@ -133,8 +147,8 @@
         /* buttons: pill lock */
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.15s cubic-bezier(0.16,1,0.3,1), background 0.15s, border-color 0.15s; white-space: nowrap; }
         .btn:active { transform: scale(0.97); }
-        .btn-primary { background: var(--crimson); color: #fff; }
-        .btn-primary:hover { background: var(--crimson-deep); }
+        .btn-primary { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+        .btn-primary:hover { background: var(--crimson); }
         .btn-ghost { border-color: var(--line); color: var(--ink); background: transparent; }
         .btn-ghost:hover { border-color: var(--ink-mute); }
         .btn-lg { padding: 14px 28px; font-size: 1rem; }
@@ -142,7 +156,6 @@
 
         /* hero */
         .hero { position: relative; min-height: 100dvh; display: flex; align-items: center; padding-top: 96px; padding-bottom: 56px; overflow: hidden; }
-        .hero::before { content: ''; position: absolute; top: -20%; right: -10%; width: 60vw; height: 60vw; background: radial-gradient(circle, var(--crimson-wash) 0%, transparent 62%); pointer-events: none; }
         .hero-grid { position: relative; display: grid; grid-template-columns: 6fr 5fr; gap: 48px; align-items: center; width: 100%; }
         .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--crimson); margin-bottom: 16px; }
         .hero h1 { font-size: clamp(2.5rem, 4.4vw, 3.8rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 750; margin-bottom: 20px; }
@@ -150,17 +163,13 @@
         .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
         .hero-visual { position: relative; display: flex; justify-content: center; }
         .hero-visual img { width: min(100%, 520px); height: auto; filter: drop-shadow(0 32px 48px var(--shadow-tint)); }
-        @media (prefers-reduced-motion: no-preference) {
-            .hero-visual img { animation: cardFloat 7s ease-in-out infinite; }
-            @keyframes cardFloat { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-14px) rotate(-0.5deg); } }
-        }
 
         /* stats band */
         .stats { position: relative; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper-raise); }
         .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
         .stat { padding: 30px 24px; }
         .stat + .stat { border-left: 1px solid var(--line); }
-        .stat .num { font-family: ui-monospace, monospace; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+        .stat .num { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; }
         .stat .num .live-inline { color: var(--crimson); }
         .stat .lbl { font-size: 0.84rem; color: var(--ink-mute); margin-top: 2px; }
         @media (max-width: 720px) {
@@ -178,7 +187,7 @@
         /* problem grid: asymmetric numbered rows */
         .problem-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
         .prob { border: 1px solid var(--line); border-radius: 16px; padding: 26px 26px 24px; background: var(--paper-raise); }
-        .prob .no { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--crimson); font-weight: 700; letter-spacing: 0.06em; display: block; margin-bottom: 14px; }
+        .prob .no { font-size: 0.8rem; color: var(--crimson); font-weight: 700; letter-spacing: 0.06em; display: block; margin-bottom: 14px; }
         .prob h3 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 8px; }
         .prob p { font-size: 0.92rem; color: var(--ink-mute); }
         .prob:nth-child(1) { grid-column: span 3; }
@@ -195,10 +204,10 @@
         .approach-lead { border-radius: 16px; background: var(--crimson); color: #fff; padding: 40px 36px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 380px; }
         .approach-lead h3 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
         .approach-lead p { opacity: 0.88; font-size: 1rem; max-width: 40ch; }
-        .approach-lead .no { font-family: ui-monospace, monospace; font-size: 3.2rem; font-weight: 700; opacity: 0.35; line-height: 1; margin-bottom: auto; }
+        .approach-lead .no { font-size: 3.2rem; font-weight: 700; opacity: 0.35; line-height: 1; margin-bottom: auto; }
         .approach-stack { display: grid; gap: 16px; align-content: start; }
         .approach-item { border: 1px solid var(--line); border-radius: 16px; background: var(--paper-raise); padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
-        .approach-item .no { font-family: ui-monospace, monospace; font-size: 1.6rem; font-weight: 700; color: var(--crimson); line-height: 1.1; }
+        .approach-item .no { font-size: 1.6rem; font-weight: 700; color: var(--crimson); line-height: 1.1; }
         .approach-item h3 { font-size: 1.12rem; font-weight: 700; margin-bottom: 6px; }
         .approach-item p { font-size: 0.94rem; color: var(--ink-mute); }
         @media (max-width: 860px) { .approach-grid { grid-template-columns: 1fr; } .approach-lead { min-height: 260px; } }
@@ -242,7 +251,7 @@
         .pilot-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
         .pilot-num { padding: 8px 20px; }
         .pilot-num + .pilot-num { border-left: 1px solid var(--line); }
-        .pilot-num .n { font-family: ui-monospace, monospace; font-size: 2.2rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.02em; }
+        .pilot-num .n { font-size: 2.2rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.02em; }
         .pilot-num .l { font-size: 0.84rem; color: var(--ink-mute); margin-top: 2px; line-height: 1.4; }
         @media (max-width: 860px) { .pilot-band { grid-template-columns: 1fr; padding: 30px 24px; } .pilot-nums { grid-template-columns: 1fr; } .pilot-num + .pilot-num { border-left: none; border-top: 1px solid var(--line); } }
 
@@ -250,7 +259,7 @@
         .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
         .step { padding: 32px 28px 8px; }
         .step + .step { border-left: 1px solid var(--line); }
-        .step .no { font-family: ui-monospace, monospace; font-size: 2.4rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.03em; line-height: 1; display: block; margin-bottom: 14px; }
+        .step .no { font-size: 2.4rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.03em; line-height: 1; display: block; margin-bottom: 14px; }
         .step h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
         .step p { font-size: 0.94rem; color: var(--ink-mute); }
         @media (max-width: 720px) {
@@ -280,7 +289,7 @@
         /* footer */
         footer { border-top: 1px solid var(--line); padding: 56px 0 32px; }
         .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 44px; }
-        .foot-logo { height: 28px; margin-bottom: 14px; }
+        .foot-logo { height: 30px; width: auto; margin-bottom: 14px; }
         .foot-tag { font-size: 0.92rem; color: var(--ink-mute); max-width: 32ch; }
         .foot-col h4 { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); margin-bottom: 14px; }
         .foot-col a { display: block; font-size: 0.94rem; color: var(--ink-soft); padding: 5px 0; transition: color 0.15s; }
@@ -303,8 +312,8 @@
     <div class="wrap nav-in">
         <a href="{{ url('/') }}" aria-label="Hitee home">
             <picture>
-                <source srcset="{{ asset('assets/img/hitee/logo-nav-white.png') }}" media="(prefers-color-scheme: dark)">
-                <img src="{{ asset('assets/img/hitee/logo-nav.png') }}" alt="Hitee" class="nav-logo">
+                <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
+                <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility" class="nav-logo">
             </picture>
         </a>
         <div class="nav-links">
@@ -382,7 +391,7 @@
     </div>
 </section>
 
-<section class="block" style="padding-top: 24px">
+<section class="block">
     <div class="wrap">
         <div class="sec-head rv">
             <h2>One infrastructure. Multiple ways to pay.</h2>
@@ -414,11 +423,11 @@
     </div>
 </section>
 
-<section class="block" style="padding-top: 24px">
+<section class="block">
     <div class="wrap">
         <div class="sec-head rv">
             <h2>The network is already live</h2>
-            <p>Not a rendering and not a promise. Every route, every stop and the buses moving right now, open to everyone without an account.</p>
+            <p>Every route, every stop and the buses moving right now, open to everyone without an account.</p>
         </div>
         <div class="embed-shell rv">
             <iframe src="{{ route('explore', ['embed' => 1]) }}" title="Live Hitee transit network map" loading="lazy"></iframe>
@@ -427,7 +436,7 @@
     </div>
 </section>
 
-<section class="block" style="padding-top: 24px">
+<section class="block">
     <div class="wrap" style="max-width: 860px">
         <div class="sec-head rv">
             <h2>Where each capability stands today</h2>
@@ -456,7 +465,7 @@
     </div>
 </section>
 
-<section class="block" style="padding-top: 24px">
+<section class="block">
     <div class="wrap">
         <div class="sec-head rv">
             <h2>How the ecosystem connects</h2>
@@ -472,7 +481,7 @@
     </div>
 </section>
 
-<section class="block" id="pilot" style="padding-top: 24px">
+<section class="block" id="pilot">
     <div class="wrap">
         <div class="pilot-band rv">
             <div>
@@ -490,7 +499,7 @@
     </div>
 </section>
 
-<section class="block" style="padding-top: 16px">
+<section class="block">
     <div class="wrap">
         <div class="sec-head rv">
             <h2>For passengers</h2>
@@ -504,7 +513,7 @@
     </div>
 </section>
 
-<section class="block" id="faq" style="padding-top: 32px">
+<section class="block" id="faq">
     <div class="wrap" style="max-width: 820px">
         <div class="sec-head rv">
             <h2>Questions, answered</h2>
@@ -536,7 +545,7 @@
 
 <section class="final">
     <h2 class="rv">AFC and mobility infrastructure, built for Nepal's public transportation.</h2>
-    <p class="rv" style="transition-delay: 0.06s">This is not a startup experiment. Tested hardware, tested software, real buses.</p>
+    <p class="rv" style="transition-delay: 0.06s">Tested hardware, tested software and a controlled pilot with selected transport operators.</p>
     <div class="cta-row rv" style="transition-delay: 0.12s">
         <a href="https://hitee.ai/en/hitee-card" class="btn btn-light btn-lg">Partner with us</a>
         <a href="{{ route('register') }}" class="btn btn-outline-w btn-lg">Get your card</a>
@@ -548,8 +557,8 @@
         <div class="foot-grid">
             <div>
                 <picture>
-                    <source srcset="{{ asset('assets/img/hitee/logo-nav-white.png') }}" media="(prefers-color-scheme: dark)">
-                    <img src="{{ asset('assets/img/hitee/logo-nav.png') }}" alt="Hitee" class="foot-logo">
+                    <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
+                    <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility" class="foot-logo">
                 </picture>
                 <p class="foot-tag">Automated fare collection and mobility infrastructure for Nepal's public transportation.</p>
             </div>
@@ -562,7 +571,7 @@
             <div class="foot-col">
                 <h4>Products</h4>
                 <a href="https://hitee.ai/en/hitee-card">Hitee Mobility</a>
-                <a href="https://hitee.ai/en">Hitee Fleets</a>
+                <a href="https://hitee.ai/en/hitee-fleets">Hitee Fleets</a>
                 <a href="https://hitee.ai/en">Hitee Agrotech</a>
             </div>
             <div class="foot-col">
