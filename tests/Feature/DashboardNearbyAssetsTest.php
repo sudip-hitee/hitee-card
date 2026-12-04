@@ -15,9 +15,12 @@ class DashboardNearbyAssetsTest extends TestCase
     use RefreshDatabase;
 
     private const ORIGIN_LAT = 27.6939;
+
     private const ORIGIN_LNG = 85.2817;
-    private const DEST_LAT   = 27.6940;
-    private const DEST_LNG   = 85.2818;
+
+    private const DEST_LAT = 27.6940;
+
+    private const DEST_LNG = 85.2818;
 
     private function admin(): User
     {
@@ -36,7 +39,7 @@ class DashboardNearbyAssetsTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'osrm.test/*' => Http::response([
-                'code'      => 'Ok',
+                'code' => 'Ok',
                 'distances' => [$distancesMeters],
                 'durations' => [$durationsSeconds],
             ]),
@@ -47,11 +50,13 @@ class DashboardNearbyAssetsTest extends TestCase
     {
         Parking::create([
             'name' => 'Kalanki Parking', 'location' => 'Kalanki Chowk',
-            'status' => 'opened', 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+            'status' => 'opened', 'is_hitee_verified' => true, 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
         ]);
         Bus::create([
             'name' => 'Kalanki Express', 'bus_number' => 'BA 1 PA 1234', 'total_capacity' => 40,
-            'hwid' => 'BUS-NAV-01', 'status' => 'active', 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+            'hwid' => 'BUS-NAV-01', 'status' => 'active',
+            'fleet_vehicle_id' => 1002,
+            'fleet_vehicle_id' => 1001, 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
         ]);
 
         // buses are listed before parkings
@@ -78,7 +83,7 @@ class DashboardNearbyAssetsTest extends TestCase
     {
         Parking::create([
             'name' => 'Kalanki Parking', 'location' => 'Kalanki Chowk',
-            'status' => 'opened', 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+            'status' => 'opened', 'is_hitee_verified' => true, 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
         ]);
 
         // Straight-line ~0.13km is inside radius 0.5, but road distance 900m is not
@@ -96,7 +101,7 @@ class DashboardNearbyAssetsTest extends TestCase
     {
         Parking::create([
             'name' => 'Kalanki Parking', 'location' => 'Kalanki Chowk',
-            'status' => 'opened', 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+            'status' => 'opened', 'is_hitee_verified' => true, 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
         ]);
 
         config(['services.osrm.base_url' => 'https://osrm.test']);
@@ -118,5 +123,48 @@ class DashboardNearbyAssetsTest extends TestCase
     {
         $this->get(route('dashboard.nearby-assets', ['lat' => 27.7, 'lng' => 85.3]))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_nearby_assets_can_be_filtered_to_buses_or_parkings(): void
+    {
+        Parking::create([
+            'name' => 'Kalanki Parking', 'location' => 'Kalanki Chowk',
+            'status' => 'opened', 'is_hitee_verified' => true, 'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+        ]);
+        Bus::create([
+            'name' => 'Kalanki Express', 'bus_number' => 'BA 1 PA 1234', 'total_capacity' => 40,
+            'hwid' => 'BUS-NAV-01', 'status' => 'active', 'fleet_vehicle_id' => 1001,
+            'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+        ]);
+        $this->enableRouting([900, 800], [360, 480]);
+
+        $busOnly = $this->actingAs($this->admin())->getJson(
+            route('dashboard.nearby-assets', ['lat' => self::ORIGIN_LAT, 'lng' => self::ORIGIN_LNG, 'radius' => 1, 'type' => 'bus'])
+        );
+        $busOnly->assertOk();
+        $this->assertSame(['bus'], collect($busOnly->json('assets'))->pluck('type')->unique()->values()->all());
+
+        $parkingOnly = $this->actingAs($this->admin())->getJson(
+            route('dashboard.nearby-assets', ['lat' => self::ORIGIN_LAT, 'lng' => self::ORIGIN_LNG, 'radius' => 1, 'type' => 'parking'])
+        );
+        $parkingOnly->assertOk();
+        $this->assertSame(['parking'], collect($parkingOnly->json('assets'))->pluck('type')->unique()->values()->all());
+    }
+
+    public function test_unverified_parkings_are_excluded_from_dashboard_nearby_assets(): void
+    {
+        Parking::create([
+            'name' => 'Unverified Parking', 'location' => 'Kalanki Chowk',
+            'status' => 'opened', 'is_hitee_verified' => false,
+            'latitude' => self::DEST_LAT, 'longitude' => self::DEST_LNG,
+        ]);
+        config(['services.osrm.base_url' => '']);
+
+        $response = $this->actingAs($this->admin())->getJson(
+            route('dashboard.nearby-assets', ['lat' => self::ORIGIN_LAT, 'lng' => self::ORIGIN_LNG, 'radius' => 1])
+        );
+
+        $response->assertOk();
+        $this->assertCount(0, $response->json('assets'));
     }
 }

@@ -10,12 +10,10 @@ use Illuminate\Support\Collection;
  */
 class RoutePathService
 {
-    public function __construct(private RoutingService $routing)
-    {
-    }
+    public function __construct(private RoutingService $routing) {}
 
     /**
-     * @param  \Illuminate\Support\Collection<int, object>  $stops
+     * @param  Collection<int, object>  $stops
      * @return array<string, mixed>
      */
     public function forStops(Collection $stops): array
@@ -29,7 +27,7 @@ class RoutePathService
     /**
      * Build paths for many routes at once. Keys are route IDs.
      *
-     * @param  \Illuminate\Support\Collection<int, object>  $routes
+     * @param  Collection<int, object>  $routes
      * @return array<int, array<string, mixed>>
      */
     public function forRoutes(Collection $routes): array
@@ -60,8 +58,7 @@ class RoutePathService
      */
     public function forPoints(array $points): array
     {
-        $points = array_values(array_filter($points, fn ($point) =>
-            isset($point['lat'], $point['lng']) && is_numeric($point['lat']) && is_numeric($point['lng'])
+        $points = array_values(array_filter($points, fn ($point) => isset($point['lat'], $point['lng']) && is_numeric($point['lat']) && is_numeric($point['lng'])
         ));
 
         $road = $this->routing->routeThrough($points);
@@ -70,6 +67,42 @@ class RoutePathService
         }
 
         return $this->straightLinePath($points);
+    }
+
+    /**
+     * Build only stop-to-stop leg metadata for route finding. Geometry is
+     * intentionally omitted because it can be very large across the network.
+     *
+     * @param  Collection<int, object>  $routes
+     * @return array<int, array<string, mixed>>
+     */
+    public function legMetadataForRoutes(Collection $routes): array
+    {
+        $pointSets = $routes->mapWithKeys(fn ($route) => [
+            $route->id => $route->stops->map(fn ($stop) => [
+                'lat' => (float) $stop->latitude,
+                'lng' => (float) $stop->longitude,
+            ])->all(),
+        ])->all();
+
+        $roadPaths = $this->routing->routesThrough($pointSets, false);
+        $paths = [];
+
+        foreach ($pointSets as $routeId => $points) {
+            $road = $roadPaths[$routeId] ?? null;
+            $path = $road !== null
+                ? ['source' => 'road'] + $road
+                : $this->straightLinePath($points);
+
+            $paths[$routeId] = [
+                'source' => $path['source'],
+                'distance_km' => $path['distance_km'],
+                'duration_min' => $path['duration_min'] ?? null,
+                'legs' => $path['legs'],
+            ];
+        }
+
+        return $paths;
     }
 
     /**

@@ -1,7 +1,6 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\Customer\AuthController;
 /**
  * Main API Routes Entry Point
  */
@@ -11,19 +10,33 @@ use Illuminate\Support\Facades\Route;
 | User/Customer App APIs
 |--------------------------------------------------------------------------
 */
-use App\Http\Controllers\Api\Customer\AuthController;
 use App\Http\Controllers\Api\Customer\BannerController;
+use App\Http\Controllers\Api\Customer\CardController;
 use App\Http\Controllers\Api\Customer\FareRulesController;
-use App\Http\Controllers\Api\Customer\MiscController;
-use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\Customer\HomepageController;
+use App\Http\Controllers\Api\Customer\MiscController;
+use App\Http\Controllers\Api\Customer\NotificationController;
+use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\Customer\SupportController;
-use App\Http\Controllers\Api\Customer\WalletController;
 use App\Http\Controllers\Api\Customer\TapController;
+use App\Http\Controllers\Api\Customer\WalletController;
+use App\Http\Controllers\Api\Integration\FleetPositionController;
+use App\Http\Controllers\Api\Merchant\AuthController as MerchantAuthController;
+use App\Http\Controllers\Api\Merchant\BannerController as MerchantBannerController;
+use App\Http\Controllers\Api\Merchant\BusController as MerchantBusController;
+use App\Http\Controllers\Api\Merchant\DashboardController as MerchantDashboardController;
+use App\Http\Controllers\Api\Merchant\ParkingController as MerchantParkingController;
+use App\Http\Controllers\Api\Merchant\ProfileController as MerchantProfileController;
+use App\Http\Controllers\Api\Merchant\SupportController as MerchantSupportController;
 use App\Http\Controllers\Api\TestTapController;
-use App\Http\Controllers\CardReaderController;
-use App\Http\Controllers\CardManagement\ValidatorTapController;
 use App\Http\Controllers\CardManagement\CardRegistrationBridgeController;
+use App\Http\Controllers\CardManagement\ValidatorTapController;
+use App\Http\Controllers\CardPageController;
+use App\Http\Controllers\CardReaderController;
+use App\Http\Middleware\CardManagement\CardManagementAuth;
+use App\Http\Middleware\CardManagement\ValidatorDeviceAuth;
+use App\Http\Middleware\VerifyFleetWebhookSignature;
+use Illuminate\Support\Facades\Route;
 
 // Test API for Tap Toggle — bench-testing endpoints that debit real
 // wallets, so they require an authenticated super-admin token.
@@ -40,17 +53,17 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('reader')->group(fu
     Route::get('/check-uid', [CardReaderController::class, 'checkUid']);
 });
 
-Route::post('/integrations/fleet/positions', [\App\Http\Controllers\Api\Integration\FleetPositionController::class, 'store'])
-    ->middleware([\App\Http\Middleware\VerifyFleetWebhookSignature::class, 'throttle:240,1']);
+Route::post('/integrations/fleet/positions', [FleetPositionController::class, 'store'])
+    ->middleware([VerifyFleetWebhookSignature::class, 'throttle:240,1']);
 
 // 1. Public Homepage & Search (No Auth Required)
 Route::group([], function () {
-    Route::get('/banners',      [BannerController::class, 'index']);
-    Route::get('/buses',        [HomepageController::class, 'listBuses']);
-    Route::get('/buses/{id}',   [HomepageController::class, 'showBus']);
-    Route::get('/parkings',     [HomepageController::class, 'listParkings']);
+    Route::get('/banners', [BannerController::class, 'index']);
+    Route::get('/buses', [HomepageController::class, 'listBuses']);
+    Route::get('/buses/{id}', [HomepageController::class, 'showBus']);
+    Route::get('/parkings', [HomepageController::class, 'listParkings']);
     Route::get('/parkings/{id}', [HomepageController::class, 'showParking']);
-    Route::get('/routes/{id}',  [HomepageController::class, 'showRoute']);
+    Route::get('/routes/{id}', [HomepageController::class, 'showRoute']);
 });
 
 // Tap Handling — debits real wallets, so it requires a sanctum token.
@@ -61,13 +74,13 @@ Route::post('/tap', [TapController::class, 'processTap'])
 // 2. Customer Authentication — throttled against credential/OTP abuse
 Route::controller(AuthController::class)->prefix('auth')
     ->middleware('throttle:10,1')->group(function () {
-    Route::post('/register', 'register');
-    Route::post('/login', 'login');
-    Route::post('/biometric-login', 'biometricLogin');
-    Route::post('/social', 'socialLogin');
-    Route::post('/forgot-password', 'forgotPassword');
-    Route::post('/reset-password',  'resetPassword');
-});
+        Route::post('/register', 'register');
+        Route::post('/login', 'login');
+        Route::post('/biometric-login', 'biometricLogin');
+        Route::post('/social', 'socialLogin');
+        Route::post('/forgot-password', 'forgotPassword');
+        Route::post('/reset-password', 'resetPassword');
+    });
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -82,23 +95,23 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/image', [ProfileController::class, 'updateImage']);
     Route::post('/profile/password', [ProfileController::class, 'updatePassword']);
     Route::get('/profile/rides', [ProfileController::class, 'rides']);
-    Route::get('/profile/taps',  [ProfileController::class, 'taps']);
-    Route::post('/profile/language',      [ProfileController::class, 'updateLanguage']);
+    Route::get('/profile/taps', [ProfileController::class, 'taps']);
+    Route::post('/profile/language', [ProfileController::class, 'updateLanguage']);
     Route::post('/profile/notifications', [ProfileController::class, 'updateNotification']);
-    Route::get('/profile/status',         [ProfileController::class, 'status']);
-    Route::post('/profile/kyc',           [ProfileController::class, 'submitKyc']);
+    Route::get('/profile/status', [ProfileController::class, 'status']);
+    Route::post('/profile/kyc', [ProfileController::class, 'submitKyc']);
 
     // Notifications
     Route::prefix('notifications')->group(function () {
-        Route::get('/',              [\App\Http\Controllers\Api\Customer\NotificationController::class, 'index']);
-        Route::get('/unseen-count',  [\App\Http\Controllers\Api\Customer\NotificationController::class, 'unseenCount']);
-        Route::post('/{id}/mark-seen', [\App\Http\Controllers\Api\Customer\NotificationController::class, 'markSeen']);
-        Route::post('/mark-all-seen', [\App\Http\Controllers\Api\Customer\NotificationController::class, 'markAllSeen']);
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::get('/unseen-count', [NotificationController::class, 'unseenCount']);
+        Route::post('/{id}/mark-seen', [NotificationController::class, 'markSeen']);
+        Route::post('/mark-all-seen', [NotificationController::class, 'markAllSeen']);
     });
 
     // Card Management
     Route::prefix('cards')->group(function () {
-        Route::post('/link', [\App\Http\Controllers\Api\Customer\CardController::class, 'link']);
+        Route::post('/link', [CardController::class, 'link']);
     });
 
     // Support
@@ -107,36 +120,33 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Wallet Group
     Route::prefix('wallet')->group(function () {
-        Route::get('/',             [WalletController::class, 'show']);
-        Route::post('/topup',       [WalletController::class, 'topup']);
-        Route::get('/categories',   [WalletController::class, 'categories']);
+        Route::get('/', [WalletController::class, 'show']);
+        Route::post('/topup', [WalletController::class, 'topup']);
+        Route::get('/categories', [WalletController::class, 'categories']);
         Route::get('/transactions', [WalletController::class, 'transactions']);
     });
 
     // Misc Group
     Route::prefix('misc')->group(function () {
-        Route::get('/stops',            [MiscController::class, 'searchStops']);
-        Route::get('/route-finder',     [MiscController::class, 'routeFinder']);
-        Route::get('/nearby',           [MiscController::class, 'nearby']);
+        Route::get('/stops', [MiscController::class, 'searchStops']);
+        Route::get('/stops-cache/meta', [MiscController::class, 'stopsCacheMeta']);
+        Route::get('/stops-cache', [MiscController::class, 'stopsCacheDownload']);
+        Route::get('/transit-cache/meta', [MiscController::class, 'transitCacheMeta']);
+        Route::get('/transit-cache', [MiscController::class, 'transitCacheDownload']);
+        Route::get('/route-finder', [MiscController::class, 'routeFinder']);
+        Route::get('/nearby', [MiscController::class, 'nearby']);
     });
 
     // Card Page Stats
-    Route::get('/card/stats', [\App\Http\Controllers\CardPageController::class, 'index']);
+    Route::get('/card/stats', [CardPageController::class, 'index']);
 });
-
 
 /*
 |--------------------------------------------------------------------------
 | Merchant App APIs
 |--------------------------------------------------------------------------
 */
-use App\Http\Controllers\Api\Merchant\AuthController as MerchantAuthController;
-use App\Http\Controllers\Api\Merchant\DashboardController as MerchantDashboardController;
-use App\Http\Controllers\Api\Merchant\BusController as MerchantBusController;
-use App\Http\Controllers\Api\Merchant\ParkingController as MerchantParkingController;
-use App\Http\Controllers\Api\Merchant\BannerController as MerchantBannerController;
-use App\Http\Controllers\Api\Merchant\ProfileController as MerchantProfileController;
-use App\Http\Controllers\Api\Merchant\SupportController as MerchantSupportController;
+
 Route::prefix('merchant')->group(function () {
     // 1. Merchant Authentication
     Route::post('/login', [MerchantAuthController::class, 'login']);
@@ -144,7 +154,7 @@ Route::prefix('merchant')->group(function () {
     Route::post('/social', [MerchantAuthController::class, 'socialLogin']);
     Route::post('/logout', [MerchantAuthController::class, 'logout'])->middleware('auth:sanctum');
     Route::post('/forgot-password', [MerchantAuthController::class, 'forgotPassword']);
-    Route::post('/reset-password',  [MerchantAuthController::class, 'resetPassword']);
+    Route::post('/reset-password', [MerchantAuthController::class, 'resetPassword']);
 
     // 2. Banners (Public/Static)
     Route::get('/banners', [MerchantBannerController::class, 'index']);
@@ -154,11 +164,11 @@ Route::prefix('merchant')->group(function () {
         Route::post('/auth/refresh', [MerchantAuthController::class, 'refresh']);
 
         // Dashboard & Stats
-        Route::get('/dashboard/income',     [MerchantDashboardController::class, 'income']);
+        Route::get('/dashboard/income', [MerchantDashboardController::class, 'income']);
         Route::get('/dashboard/top-routes', [MerchantDashboardController::class, 'topRoutes']);
         Route::get('/dashboard/top-parkings', [MerchantDashboardController::class, 'topParkings']);
         Route::get('/dashboard/withdrawals', [MerchantDashboardController::class, 'withdrawals']);
-        Route::get('/dashboard/arrivals',   [MerchantDashboardController::class, 'nearbyArrivals']);
+        Route::get('/dashboard/arrivals', [MerchantDashboardController::class, 'nearbyArrivals']);
 
         // Fleet Management (Buses)
         Route::get('/buses', [MerchantBusController::class, 'index']);
@@ -196,12 +206,12 @@ Route::prefix('v1')->group(function () {
     // Device-token authenticated: validators send the Bearer token issued
     // at device registration.
     Route::post('validator/tap', [ValidatorTapController::class, 'processTap'])
-        ->middleware([\App\Http\Middleware\CardManagement\ValidatorDeviceAuth::class, 'throttle:300,1']);
+        ->middleware([ValidatorDeviceAuth::class, 'throttle:300,1']);
 
     // Write/monitoring endpoints require the workstation bearer token
     // (CardManagementAuth — enforced whenever card_management.auth.required is
     // true, which is the default; set CM_AUTH_REQUIRED=false only for local dev/tests).
-    Route::middleware([\App\Http\Middleware\CardManagement\CardManagementAuth::class])->group(function () {
+    Route::middleware([CardManagementAuth::class])->group(function () {
         Route::post('fare-rules', [FareRulesController::class, 'store']);
         Route::put('fare-rules/{id}', [FareRulesController::class, 'update']);
         Route::delete('fare-rules/{id}', [FareRulesController::class, 'destroy']);
@@ -214,4 +224,3 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:60,1');
     });
 });
-

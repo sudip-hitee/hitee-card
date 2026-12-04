@@ -64,6 +64,7 @@ class RoutePathApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-HWID-01',
             'status' => 'active',
+            'fleet_vehicle_id' => 1001,
             'route_id' => $route->id,
         ]);
 
@@ -82,7 +83,7 @@ class RoutePathApiTest extends TestCase
             'recorded_at' => now(),
         ]);
 
-        $response = $this->getJson('/api/buses/' . $bus->id);
+        $response = $this->getJson('/api/buses/'.$bus->id);
 
         $response->assertStatus(200)
             ->assertJsonPath('content.route.path.source', 'road')
@@ -101,7 +102,7 @@ class RoutePathApiTest extends TestCase
     {
         [$bus] = $this->createRoutedBus();
 
-        $response = $this->getJson('/api/buses/' . $bus->id);
+        $response = $this->getJson('/api/buses/'.$bus->id);
 
         $response->assertStatus(200)
             ->assertJsonPath('content.route.path.source', 'straight_line');
@@ -114,7 +115,7 @@ class RoutePathApiTest extends TestCase
         $this->enableRouting();
         [$bus] = $this->createRoutedBus();
 
-        $response = $this->getJson('/api/buses/' . $bus->id . '?include_path=0');
+        $response = $this->getJson('/api/buses/'.$bus->id.'?include_path=0');
 
         $response->assertStatus(200)
             ->assertJsonPath('content.route.path', null);
@@ -125,7 +126,7 @@ class RoutePathApiTest extends TestCase
         $this->enableRouting();
         [, $route] = $this->createRoutedBus();
 
-        $response = $this->actingAs(User::factory()->create())->getJson('/routes/' . $route->id . '/path');
+        $response = $this->actingAs(User::factory()->create())->getJson('/routes/'.$route->id.'/path');
 
         $response->assertStatus(200)
             ->assertJsonPath('content.source', 'road')
@@ -139,7 +140,7 @@ class RoutePathApiTest extends TestCase
         $this->enableRouting();
         [, $route] = $this->createRoutedBus();
 
-        $response = $this->getJson('/api/routes/' . $route->id);
+        $response = $this->getJson('/api/routes/'.$route->id);
 
         $response->assertStatus(200)
             ->assertJsonPath('content.id', $route->id)
@@ -155,6 +156,7 @@ class RoutePathApiTest extends TestCase
         $this->enableRouting();
         [, , $stops] = $this->createRoutedBus();
         Sanctum::actingAs(User::factory()->create());
+        $this->artisan('transit:refresh-route-cache');
 
         $response = $this->getJson("/api/misc/route-finder?from_stop_id={$stops[0]->id}&to_stop_id={$stops[2]->id}");
 
@@ -162,6 +164,8 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.0.legs.0.distance_km', 4)
             ->assertJsonPath('content.0.legs.0.distance_source', 'road')
             ->assertJsonPath('content.0.total_distance_km', 4);
+
+        Http::assertSentCount(1);
     }
 
     public function test_web_route_path_preview_returns_road_coordinates(): void

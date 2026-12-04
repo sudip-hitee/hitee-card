@@ -30,3 +30,4 @@ parking-lots-*.json
 
 # Local operational credentials — never commit.
 PROJECT_CREDENTIALS.md
+.env.stg

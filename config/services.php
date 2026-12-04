@@ -38,13 +38,13 @@ return [
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
-        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL') . '/auth/facebook/callback'),
+        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL').'/auth/facebook/callback'),
     ],
 
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL') . '/auth/google/callback'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
     ],
 
     'khalti' => [
@@ -67,11 +67,47 @@ return [
     | routing and always fall back to straight-line distance.
     */
     'osrm' => [
-        'base_url'  => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
-        'profile'   => env('OSRM_PROFILE', 'driving'),
-        'timeout'   => env('OSRM_TIMEOUT', 4),
+        'base_url' => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
+        'profile' => env('OSRM_PROFILE', 'driving'),
+        'timeout' => env('OSRM_TIMEOUT', 4),
         'cache_ttl' => env('OSRM_CACHE_TTL', 300),
         'path_cache_ttl' => env('OSRM_PATH_CACHE_TTL', 86400),
+    ],
+
+    /*
+    | OSRM foot-profile instance used for precise walking access/egress
+    | guidance (distance and duration follow the real road/footpath network
+    | instead of straight-line estimates). Leave empty to fall back to
+    | straight-line walking estimates.
+    */
+    'osrm_foot' => [
+        'base_url' => env('OSRM_FOOT_BASE_URL', ''),
+        'timeout' => env('OSRM_FOOT_TIMEOUT', 2),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nominatim Geocoding (place autocomplete)
+    |--------------------------------------------------------------------------
+    | Self-hosted Nominatim instance used for place suggestions in the route
+    | finder. Leave empty to disable place suggestions — stop search keeps
+    | working from the local cache regardless.
+    |
+    */
+    'nominatim' => [
+        'base_url' => env('NOMINATIM_BASE_URL', ''),
+        'timeout' => env('NOMINATIM_TIMEOUT', 3),
+        'cache_ttl' => env('NOMINATIM_CACHE_TTL', 600),
+    ],
+
+    /*
+    | External transit network data imported for the public transit map.
+    | Imported rows are upserted by (source, external_id) and never mixed
+    | into the authoritative stops/routes used by the route finder.
+    */
+    'gaadiguide' => [
+        'base_url' => env('GAADIGUIDE_API_BASE_URL', 'https://gaadiguide-app-1.onrender.com'),
+        'timeout' => env('GAADIGUIDE_TIMEOUT', 20),
     ],
 
     'fleet' => [

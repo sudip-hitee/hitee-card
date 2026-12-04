@@ -4,7 +4,6 @@ namespace Tests\Feature\Api;
 
 use App\Models\Bus;
 use App\Models\Parking;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,8 +22,18 @@ class HomepageApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-HWID-01',
             'status' => 'active',
+            'fleet_vehicle_id' => 1002,
+            'fleet_vehicle_id' => 1001,
             'latitude' => 27.7172,
             'longitude' => 85.3240,
+        ]);
+
+        Bus::create([
+            'name' => 'Demo Simulator Bus',
+            'bus_number' => 'DEMO-01',
+            'total_capacity' => 40,
+            'hwid' => 'DEMO-HWID-01',
+            'status' => 'active',
         ]);
 
         $response = $this->getJson('/api/buses');
@@ -34,7 +43,7 @@ class HomepageApiTest extends TestCase
                 'status' => true,
                 'message' => 'Buses fetched successfully',
             ]);
-        
+
         $this->assertCount(1, $response->json('content'));
     }
 
@@ -49,6 +58,7 @@ class HomepageApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-HWID-01',
             'status' => 'active',
+            'fleet_vehicle_id' => 1001,
         ]);
 
         Bus::create([
@@ -57,6 +67,7 @@ class HomepageApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-HWID-02',
             'status' => 'active',
+            'fleet_vehicle_id' => 1002,
         ]);
 
         $response = $this->getJson('/api/buses?search=KTM');
@@ -77,9 +88,10 @@ class HomepageApiTest extends TestCase
             'total_capacity' => 40,
             'hwid' => 'BUS-HWID-01',
             'status' => 'active',
+            'fleet_vehicle_id' => 1001,
         ]);
 
-        $response = $this->getJson('/api/buses/' . $bus->id);
+        $response = $this->getJson('/api/buses/'.$bus->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -87,7 +99,7 @@ class HomepageApiTest extends TestCase
                 'content' => [
                     'id' => $bus->id,
                     'name' => 'KTM-01',
-                ]
+                ],
             ]);
     }
 
@@ -118,7 +130,7 @@ class HomepageApiTest extends TestCase
                 'status' => true,
                 'message' => 'Parkings fetched successfully',
             ]);
-        
+
         $this->assertCount(1, $response->json('content'));
         $this->assertArrayHasKey('fees', $response->json('content.0'));
     }
@@ -141,7 +153,7 @@ class HomepageApiTest extends TestCase
             'price_pts' => 20,
         ]);
 
-        $response = $this->getJson('/api/parkings/' . $parking->id);
+        $response = $this->getJson('/api/parkings/'.$parking->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -149,7 +161,7 @@ class HomepageApiTest extends TestCase
                 'content' => [
                     'id' => $parking->id,
                     'name' => 'Durbar Square Parking',
-                ]
+                ],
             ]);
         $this->assertArrayHasKey('fees', $response->json('content'));
     }
@@ -178,6 +190,19 @@ class HomepageApiTest extends TestCase
         $this->assertCount(1, $response->json('content'));
         $this->assertEquals('Verified Parking', $response->json('content.0.name'));
 
-        $this->getJson('/api/parkings/' . $unverified->id)->assertStatus(404);
+        $this->getJson('/api/parkings/'.$unverified->id)->assertStatus(404);
+    }
+
+    public function test_unlinked_demo_bus_details_are_not_public(): void
+    {
+        $bus = Bus::create([
+            'name' => 'Demo Simulator Bus',
+            'bus_number' => 'DEMO-01',
+            'total_capacity' => 40,
+            'hwid' => 'DEMO-HWID-02',
+            'status' => 'active',
+        ]);
+
+        $this->getJson('/api/buses/'.$bus->id)->assertStatus(404);
     }
 }
