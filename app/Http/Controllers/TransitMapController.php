@@ -69,9 +69,12 @@ class TransitMapController extends Controller
                     'stop_count' => count($route->stops ?? []),
                 ]);
 
+            // Cache plain arrays rather than Collection objects: serialized
+            // collections can hydrate as incomplete class instances when a
+            // request lands mid-deploy, and arrays are immune to that.
             return [
-                'stops' => $ownStops->concat($externalStops)->values(),
-                'routes' => $ownRoutes->concat($externalRoutes)->values(),
+                'stops' => $ownStops->concat($externalStops)->values()->all(),
+                'routes' => $ownRoutes->concat($externalRoutes)->values()->all(),
             ];
         });
 
