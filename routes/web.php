@@ -34,6 +34,7 @@ use App\Http\Controllers\StopController;
 use App\Http\Controllers\SubscriptionModelController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\ThemeController;
+use App\Http\Controllers\TransitMapController;
 use App\Http\Controllers\UserController;
 use App\Models\Bus;
 use App\Models\Card;
@@ -384,6 +385,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::get('/route-finder', [RouteFinderController::class, 'index'])->name('route-finder.index');
+    Route::get('/transit-map', [TransitMapController::class, 'index'])->name('transit-map.index');
+    Route::get('/transit-map/data', [TransitMapController::class, 'data'])->name('transit-map.data');
+    Route::get('/transit-map/route/{type}/{id}', [TransitMapController::class, 'route'])->name('transit-map.route');
+    Route::get('/transit-map/buses', [TransitMapController::class, 'buses'])->name('transit-map.buses');
     Route::get('/my-rides', [RideController::class, 'myRides'])->name('rides.my-rides');
     Route::post('/rides/simulate-tap', [RideController::class, 'simulateTap'])->name('rides.simulate-tap');
 

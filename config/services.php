@@ -100,6 +100,16 @@ return [
         'cache_ttl' => env('NOMINATIM_CACHE_TTL', 600),
     ],
 
+    /*
+    | External transit network data imported for the public transit map.
+    | Imported rows are upserted by (source, external_id) and never mixed
+    | into the authoritative stops/routes used by the route finder.
+    */
+    'gaadiguide' => [
+        'base_url' => env('GAADIGUIDE_API_BASE_URL', 'https://gaadiguide-app-1.onrender.com'),
+        'timeout' => env('GAADIGUIDE_TIMEOUT', 20),
+    ],
+
     'fleet' => [
         'base_url' => env('FLEET_API_BASE_URL'),
         'api_token' => env('FLEET_API_TOKEN'),
