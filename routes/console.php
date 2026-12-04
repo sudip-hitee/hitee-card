@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Phase 61: Daily settlement CRON — runs at 00:00 UTC each day for the previous day
 Schedule::command('settlement:run-daily')->dailyAt('00:00')->withoutOverlapping();
+
+// Fleet webhook recovery: reconcile the latest GPS fixes once a minute.
+Schedule::command('fleet:sync-locations')->everyMinute()->withoutOverlapping(5);

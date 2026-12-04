@@ -30,7 +30,7 @@ class UpdateBusLocationsCommand extends Command
     {
         $busId = $this->option('bus_id');
 
-        $query = Bus::where('status', 'active')->whereNotNull('route_id');
+        $query = Bus::where('status', 'active')->whereNotNull('route_id')->whereNull('fleet_vehicle_id');
 
         if ($busId) {
             $query->where('id', $busId);

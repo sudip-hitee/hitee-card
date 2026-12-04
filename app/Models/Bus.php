@@ -11,7 +11,7 @@ use App\Traits\HasMedia;
 class Bus extends Model
 {
     use SoftDeletes, HasMedia;
-    protected $fillable = ['name', 'bus_number', 'total_capacity', 'hwid', 'status', 'merchant_id', 'latitude', 'longitude', 'route_id', 'active_fare_id'];
+    protected $fillable = ['name', 'bus_number', 'total_capacity', 'hwid', 'status', 'merchant_id', 'latitude', 'longitude', 'route_id', 'active_fare_id', 'fleet_vehicle_id'];
 
     protected $appends = ['featured_image_url'];
 
@@ -19,6 +19,7 @@ class Bus extends Model
         'merchant_id' => 'integer',
         'route_id' => 'integer',
         'active_fare_id' => 'integer',
+        'fleet_vehicle_id' => 'integer',
         'total_capacity' => 'integer',
         'latitude' => 'float',
         'longitude' => 'float',
@@ -56,7 +57,7 @@ class Bus extends Model
 
     public function currentPosition()
     {
-        return $this->hasOne(BusLocation::class)->latestOfMany();
+        return $this->hasOne(BusLocation::class)->latestOfMany('recorded_at');
     }
 
     public function activeFare()

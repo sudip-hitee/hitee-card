@@ -20,11 +20,12 @@ class BusLocationUpdated implements ShouldBroadcast
     public $heading;
     public $speed;
     public $lastUpdated;
+    public $approximate;
 
     /**
      * Create a new event instance.
      */
-    public function __construct($busId, $latitude, $longitude, $heading = null, $speed = null)
+    public function __construct($busId, $latitude, $longitude, $heading = null, $speed = null, $approximate = false)
     {
         $this->busId = $busId;
         $this->latitude = $latitude;
@@ -32,6 +33,7 @@ class BusLocationUpdated implements ShouldBroadcast
         $this->heading = $heading;
         $this->speed = $speed;
         $this->lastUpdated = now()->toDateTimeString();
+        $this->approximate = (bool) $approximate;
     }
 
     /**
