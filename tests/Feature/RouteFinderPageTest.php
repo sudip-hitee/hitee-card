@@ -82,4 +82,15 @@ class RouteFinderPageTest extends TestCase
 
         $response->assertOk()->assertSee('Empty Coordinate Route');
     }
+
+    public function test_fresh_route_finder_visit_renders_form_without_redirect(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('route-finder.index'));
+
+        $response->assertOk()
+            ->assertSee('id="from"', false)
+            ->assertSee('useCurrentLocation');
+    }
 }

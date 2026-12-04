@@ -10,14 +10,19 @@ class RouteFinderController extends Controller
 {
     public function index(Request $request, RouteFinderService $routeFinder)
     {
-        $request->validate([
-            'from' => 'required_without:from_latitude|nullable|integer|exists:stops,id',
-            'to' => 'required_without:to_latitude|nullable|integer|exists:stops,id',
-            'from_latitude' => 'required_with:from_longitude|nullable|numeric|between:-90,90',
-            'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
-            'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
-            'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
-        ]);
+        // Validation applies only to an actual search submission — a fresh
+        // page visit has no query keys and must render the empty form.
+        $searchKeys = ['from', 'to', 'from_latitude', 'from_longitude', 'to_latitude', 'to_longitude'];
+        if (collect($searchKeys)->contains(fn (string $key) => $request->query->has($key))) {
+            $request->validate([
+                'from' => 'required_without:from_latitude|nullable|integer|exists:stops,id',
+                'to' => 'required_without:to_latitude|nullable|integer|exists:stops,id',
+                'from_latitude' => 'required_with:from_longitude|nullable|numeric|between:-90,90',
+                'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
+                'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
+                'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
+            ]);
+        }
 
         $fromId = $request->integer('from') ?: null;
         $toId = $request->integer('to') ?: null;
