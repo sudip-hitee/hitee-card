@@ -43,6 +43,7 @@ class RouteFinderController extends Controller
         $to = $toStop?->name ?? (isset($input['to_latitude']) ? 'Destination location' : null);
         $options = collect();
         $error = null;
+        $journey = null;
 
         if (($fromStop || isset($input['from_latitude'])) && ($toStop || isset($input['to_latitude']))) {
             try {
@@ -52,6 +53,29 @@ class RouteFinderController extends Controller
             }
         }
 
-        return view('modules.route_finder.index', compact('from', 'to', 'fromId', 'toId', 'options', 'error'));
+        if ($options->isNotEmpty()) {
+            $first = $options->first();
+            $legs = $first['legs'];
+            $journey = [
+                'from' => [
+                    'type' => isset($input['from_latitude']) ? 'location' : 'stop',
+                    'label' => isset($input['from_latitude'])
+                        ? 'Your location ('.$input['from_latitude'].', '.$input['from_longitude'].')'
+                        : $from,
+                    'resolved' => $legs[0]['from_stop'] ?? null,
+                    'walk' => $first['access']['distance_km'] ?? null,
+                ],
+                'to' => [
+                    'type' => isset($input['to_latitude']) ? 'location' : 'stop',
+                    'label' => isset($input['to_latitude'])
+                        ? 'Destination location ('.$input['to_latitude'].', '.$input['to_longitude'].')'
+                        : $to,
+                    'resolved' => $legs[count($legs) - 1]['to_stop'] ?? null,
+                    'walk' => $first['egress']['distance_km'] ?? null,
+                ],
+            ];
+        }
+
+        return view('modules.route_finder.index', compact('from', 'to', 'fromId', 'toId', 'options', 'error', 'journey'));
     }
 }

@@ -66,8 +66,39 @@
 
     @if($from && $to)
     <div class="col-md-12">
+        @if($journey)
+        <div class="card shadow-sm mb-4">
+            <div class="card-body py-3">
+                <div class="row g-3">
+                    @foreach(['from' => $journey['from'], 'to' => $journey['to']] as $endpoint => $point)
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-start">
+                            <span class="badge bg-label-{{ $endpoint === 'from' ? 'primary' : 'success' }} p-2 me-3 mt-1">
+                                <i class="bx {{ $point['type'] === 'location' ? 'bx-target-lock' : ($endpoint === 'from' ? 'bx-log-in-circle' : 'bx-flag') }} fs-5"></i>
+                            </span>
+                            <div>
+                                <small class="text-muted text-uppercase fw-medium" style="font-size: 0.7rem;">{{ $endpoint === 'from' ? 'From' : 'To' }}</small>
+                                <div class="fw-medium text-heading">{{ $point['label'] }}</div>
+                                @if($point['type'] === 'location' && $point['resolved'])
+                                    <small class="text-{{ $endpoint === 'from' ? 'primary' : 'success' }} d-block mt-1">
+                                        <i class="bx bx-right-arrow-alt"></i>
+                                        {{ $endpoint === 'from' ? 'Boarding at' : 'Getting off at' }} <strong>{{ $point['resolved'] }}</strong>
+                                        @if(($point['walk'] ?? 0) > 0.05)
+                                            &middot; {{ number_format($point['walk'], 2) }} km walk
+                                        @endif
+                                    </small>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @else
         <h5 class="mb-4">Journey Plans from <strong>{{ $from }}</strong> to <strong>{{ $to }}</strong></h5>
-        
+        @endif
+
         @if($options->isEmpty())
             <div class="card border-0 shadow-none bg-label-secondary text-center py-5">
                 <div class="card-body">

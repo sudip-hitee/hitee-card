@@ -56,7 +56,9 @@ class RouteFinderPageTest extends TestCase
         $response->assertOk()
             ->assertSee('Walk')
             ->assertSee('Origin Stop')
-            ->assertSee('Coordinate Route');
+            ->assertSee('Coordinate Route')
+            ->assertSee('Boarding at')
+            ->assertSee('Your location (27.7004, 85.3004)');
     }
 
     public function test_empty_coordinate_inputs_do_not_break_stop_based_search(): void
@@ -80,7 +82,9 @@ class RouteFinderPageTest extends TestCase
             'to_longitude' => '',
         ]));
 
-        $response->assertOk()->assertSee('Empty Coordinate Route');
+        $response->assertOk()
+            ->assertSee('Empty Coordinate Route')
+            ->assertDontSee('Boarding at');
     }
 
     public function test_fresh_route_finder_visit_renders_form_without_redirect(): void
