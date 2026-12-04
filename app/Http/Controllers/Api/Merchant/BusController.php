@@ -142,6 +142,7 @@ class BusController extends Controller
                 'longitude' => $bus->currentPosition->longitude,
                 'heading' => $bus->currentPosition->heading,
                 'speed' => $bus->currentPosition->speed,
+                'approximate' => (bool) $bus->currentPosition->is_approximate,
                 'recorded_at' => $bus->currentPosition->recorded_at->toDateTimeString()
             ] : null,
             'active_fare' => $bus->activeFare ? [

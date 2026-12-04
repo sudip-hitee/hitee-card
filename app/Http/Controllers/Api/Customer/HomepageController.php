@@ -295,6 +295,7 @@ class HomepageController extends Controller
                 'longitude' => (float) $bus->currentPosition->longitude,
                 'heading' => $bus->currentPosition->heading !== null ? (float) $bus->currentPosition->heading : null,
                 'speed' => $bus->currentPosition->speed !== null ? (float) $bus->currentPosition->speed : null,
+                'approximate' => (bool) $bus->currentPosition->is_approximate,
                 'recorded_at' => $bus->currentPosition->recorded_at->toDateTimeString(),
                 'recorded_at_human' => $bus->currentPosition->recorded_at->diffForHumans(),
             ] : null,

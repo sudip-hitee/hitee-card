@@ -103,4 +103,15 @@ class UpdateBusLocationsCommandTest extends TestCase
         $this->assertGreaterThan(85.3000, (float) $location->longitude);
         $this->assertLessThan(85.3100, (float) $location->longitude);
     }
+
+    public function test_simulation_skips_fleet_tracked_buses(): void
+    {
+        [$bus] = $this->createBusOnTwoStopRoute();
+        $bus->forceFill(['fleet_vehicle_id' => 44])->save();
+        $initialCount = $bus->locations()->count();
+
+        $this->artisan('bus:update-locations')->assertSuccessful();
+
+        $this->assertSame($initialCount, $bus->locations()->count());
+    }
 }

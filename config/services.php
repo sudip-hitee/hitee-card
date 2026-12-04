@@ -74,4 +74,12 @@ return [
         'path_cache_ttl' => env('OSRM_PATH_CACHE_TTL', 86400),
     ],
 
+    'fleet' => [
+        'base_url' => env('FLEET_API_BASE_URL'),
+        'api_token' => env('FLEET_API_TOKEN'),
+        'webhook_secret' => env('FLEET_WEBHOOK_SECRET'),
+        'connect_timeout_seconds' => (float) env('FLEET_API_CONNECT_TIMEOUT', 2),
+        'timeout_seconds' => (float) env('FLEET_API_TIMEOUT', 8),
+    ],
+
 ];

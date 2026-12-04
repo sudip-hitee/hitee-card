@@ -40,6 +40,9 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('reader')->group(fu
     Route::get('/check-uid', [CardReaderController::class, 'checkUid']);
 });
 
+Route::post('/integrations/fleet/positions', [\App\Http\Controllers\Api\Integration\FleetPositionController::class, 'store'])
+    ->middleware([\App\Http\Middleware\VerifyFleetWebhookSignature::class, 'throttle:240,1']);
+
 // 1. Public Homepage & Search (No Auth Required)
 Route::group([], function () {
     Route::get('/banners',      [BannerController::class, 'index']);
