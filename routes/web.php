@@ -14,7 +14,9 @@ use App\Http\Controllers\CardApplicationController;
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardReaderController;
 use App\Http\Controllers\DocsLandingController;
+use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\FareController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LangController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\ParkingAttributeController;
@@ -50,8 +52,15 @@ use Illuminate\Support\Facades\Route;
 /**
  * Public Routes
  */
-Route::get('/', function () {
-    return redirect()->route('login');
+Route::get('/', [LandingController::class, 'index'])->name('landing');
+
+// Public transit network explorer. The data endpoints intentionally reuse
+// TransitMapController: their payloads are public-safe geography only.
+Route::get('/explore', [ExploreController::class, 'index'])->name('explore');
+Route::middleware(['throttle:60,1'])->group(function () {
+    Route::get('/explore/data', [TransitMapController::class, 'data'])->name('explore.data');
+    Route::get('/explore/route/{type}/{id}', [TransitMapController::class, 'route'])->name('explore.route');
+    Route::get('/explore/buses', [TransitMapController::class, 'buses'])->name('explore.buses');
 });
 
 // API Documentation Landing Page
