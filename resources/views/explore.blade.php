@@ -27,12 +27,12 @@
             --ink: #1d1e1e;
             --ink-soft: #44474a;
             --ink-mute: #6b6f73;
-            --paper: #fafaf9;
+            --paper: #FAF8F8;
             --raise: #ffffff;
             --tint: #f1f0ee;
-            --line: #e4e2de;
-            --crimson: #b41f29;
-            --crimson-deep: #931a22;
+            --line: #E8E3E3;
+            --crimson: #A51C30;
+            --crimson-deep: #7D1424;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body { height: 100%; overflow: hidden; }

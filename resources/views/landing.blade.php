@@ -71,13 +71,13 @@
             --ink: #171717;
             --ink-soft: #44474a;
             --ink-mute: #6b6f73;
-            --paper: #fafaf9;
+            --paper: #FAF8F8;
             --paper-raise: #ffffff;
-            --paper-tint: #f1f0ee;
-            --line: #e4e2de;
-            --crimson: #b41f29;
-            --crimson-deep: #931a22;
-            --crimson-wash: #f9edef;
+            --paper-tint: #f4f1f1;
+            --line: #E8E3E3;
+            --crimson: #A51C30;
+            --crimson-deep: #7D1424;
+            --crimson-wash: #FDF0F2;
             --shadow-tint: rgba(60, 22, 25, 0.10);
         }
         @media (prefers-color-scheme: dark) {
@@ -88,10 +88,10 @@
                 --paper: #16171a;
                 --paper-raise: #1e2023;
                 --paper-tint: #24262a;
-                --line: #32353a;
-                --crimson: #e04855;
-                --crimson-deep: #c73340;
-                --crimson-wash: #2c1d1f;
+                --line: #333333;
+                --crimson: #D13B51;
+                --crimson-deep: #A51C30;
+                --crimson-wash: #2D1A1D;
                 --shadow-tint: rgba(0, 0, 0, 0.35);
             }
         }
