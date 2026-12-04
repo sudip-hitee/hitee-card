@@ -8,6 +8,7 @@ use App\Models\Parking;
 use App\Models\Stop;
 use App\Services\RoutingService;
 use App\Services\Transit\RouteFinderService;
+use App\Services\Transit\TransitRouteCache;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -199,20 +200,41 @@ class MiscController extends Controller
             'search' => 'nullable|string|min:2',
         ]);
 
-        $query = Stop::query();
-
-        if ($request->filled('search')) {
-            $query->where('name', 'like', "%{$request->search}%");
-        }
-
-        $stops = $query->limit(20)->get()->map(fn ($s) => [
-            'id' => $s->id,
-            'name' => $s->name,
-            'latitude' => $s->latitude,
-            'longitude' => $s->longitude,
+        $result = app(TransitRouteCache::class)->searchStops($request->get('search'), 20);
+        $stops = collect($result['items'])->map(fn (array $stop) => [
+            'id' => $stop['id'],
+            'name' => $stop['name'],
+            'latitude' => $stop['latitude'],
+            'longitude' => $stop['longitude'],
         ]);
 
         return apiResponse(true, 'Stops fetched successfully', $stops);
+    }
+
+    /**
+     * GET /api/misc/transit-cache/meta
+     *
+     * Small metadata endpoint mobile apps can poll before downloading the cache.
+     */
+    public function transitCacheMeta()
+    {
+        return apiResponse(true, 'Transit cache metadata fetched successfully', app(TransitRouteCache::class)->meta());
+    }
+
+    /**
+     * GET /api/misc/transit-cache
+     *
+     * Download the complete transit cache for local/offline use in the app.
+     */
+    public function transitCacheDownload()
+    {
+        $cache = app(TransitRouteCache::class);
+        $cache->load();
+
+        return response()->download($cache->path(), 'hitee-transit-cache.json', [
+            'Content-Type' => 'application/json',
+            'X-Transit-Cache-Checksum' => $cache->meta()['checksum'],
+        ]);
     }
 
     /**
@@ -225,18 +247,23 @@ class MiscController extends Controller
     public function routeFinder(Request $request)
     {
         $request->validate([
-            'from_stop_id' => 'required|exists:stops,id',
-            'to_stop_id' => 'required|exists:stops,id',
+            'from_stop_id' => 'required_without:from_latitude|nullable|exists:stops,id',
+            'to_stop_id' => 'required_without:to_latitude|nullable|exists:stops,id',
+            'from_latitude' => 'required_with:from_longitude|nullable|numeric|between:-90,90',
+            'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
+            'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
+            'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
         ]);
 
-        $fromId = (int) $request->from_stop_id;
-        $toId = (int) $request->to_stop_id;
-
-        if ($fromId === $toId) {
-            return apiResponse(false, 'Start and end stops cannot be the same', '', 400);
+        try {
+            $options = app(RouteFinderService::class)->plan($request->only([
+                'from_stop_id', 'to_stop_id',
+                'from_latitude', 'from_longitude',
+                'to_latitude', 'to_longitude',
+            ]));
+        } catch (\InvalidArgumentException $exception) {
+            return apiResponse(false, $exception->getMessage(), '', 400);
         }
-
-        $options = app(RouteFinderService::class)->find($fromId, $toId);
 
         return apiResponse(true, 'Routes found successfully', $options);
     }

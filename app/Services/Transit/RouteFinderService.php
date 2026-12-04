@@ -11,15 +11,59 @@ class RouteFinderService
     /** @return array<int, array<string, mixed>> */
     public function find(int $fromStopId, int $toStopId): array
     {
+        return $this->plan(['from_stop_id' => $fromStopId, 'to_stop_id' => $toStopId]);
+    }
+
+    /**
+     * Plan a journey from stop IDs, customer coordinates, or a mixture of both.
+     * Coordinates are resolved to their nearest cached stops and returned as
+     * walking access/egress guidance around the transit legs.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function plan(array $input): array
+    {
         $data = $this->cache->load();
-        if (! isset($data['stops'][$fromStopId], $data['stops'][$toStopId])) {
+        $fromCoordinate = $this->coordinate($input, 'from');
+        $toCoordinate = $this->coordinate($input, 'to');
+
+        $fromStopId = isset($input['from_stop_id']) ? (int) $input['from_stop_id'] : null;
+        $toStopId = isset($input['to_stop_id']) ? (int) $input['to_stop_id'] : null;
+        $access = null;
+        $egress = null;
+
+        if ($fromCoordinate !== null) {
+            $nearest = $this->nearestStop($data, $fromCoordinate['latitude'], $fromCoordinate['longitude']);
+            $fromStopId = $nearest['stop']['id'];
+            $access = $this->walkingLeg($fromCoordinate, $nearest['stop'], $nearest['distance_km'], 'access');
+        }
+
+        if ($toCoordinate !== null) {
+            $nearest = $this->nearestStop($data, $toCoordinate['latitude'], $toCoordinate['longitude']);
+            $toStopId = $nearest['stop']['id'];
+            $egress = $this->walkingLeg($toCoordinate, $nearest['stop'], $nearest['distance_km'], 'egress');
+        }
+
+        if (! $fromStopId || ! $toStopId || ! isset($data['stops'][$fromStopId], $data['stops'][$toStopId])) {
             // A stop created after the last manual refresh should not make the endpoint fail.
             $data = $this->cache->refresh();
         }
 
+        if ($fromStopId === $toStopId) {
+            throw new \InvalidArgumentException('Start and end stops cannot be the same');
+        }
+
         $options = $this->journeyOptions($data, $fromStopId, $toStopId);
 
-        return array_map(fn (array $option) => $this->apiOption($option), array_slice($options, 0, 5));
+        return array_map(function (array $option) use ($access, $egress) {
+            $payload = $this->apiOption($option);
+            $payload['access'] = $access;
+            $payload['egress'] = $egress;
+            $payload['total_walking_distance_km'] = round((float) (($access['distance_km'] ?? 0) + ($egress['distance_km'] ?? 0)), 2);
+            $payload['total_walking_duration_min'] = round((float) (($access['duration_min'] ?? 0) + ($egress['duration_min'] ?? 0)), 1);
+
+            return $payload;
+        }, array_slice($options, 0, 5));
     }
 
     /** @return array<int, array<int, array<string, mixed>>> */
@@ -148,6 +192,77 @@ class RouteFinderService
         }
 
         return null;
+    }
+
+    /** @return array{latitude: float, longitude: float}|null */
+    private function coordinate(array $input, string $prefix): ?array
+    {
+        if (! isset($input[$prefix.'_latitude'], $input[$prefix.'_longitude'])) {
+            return null;
+        }
+
+        return [
+            'latitude' => (float) $input[$prefix.'_latitude'],
+            'longitude' => (float) $input[$prefix.'_longitude'],
+        ];
+    }
+
+    /** @return array{stop: array<string, mixed>, distance_km: float} */
+    private function nearestStop(array $data, float $latitude, float $longitude): array
+    {
+        $nearest = null;
+        $nearestDistance = INF;
+        foreach ($data['stops'] as $stop) {
+            $distance = $this->haversine($latitude, $longitude, (float) $stop['latitude'], (float) $stop['longitude']);
+            if ($distance < $nearestDistance) {
+                $nearest = $stop;
+                $nearestDistance = $distance;
+            }
+        }
+
+        if ($nearest === null) {
+            throw new \InvalidArgumentException('No transit stops are available');
+        }
+
+        return ['stop' => $nearest, 'distance_km' => $nearestDistance];
+    }
+
+    /** @return array<string, mixed> */
+    private function walkingLeg(array $coordinate, array $stop, float $distance, string $type): array
+    {
+        $distance = round($distance, 2);
+        $duration = round($distance / 5 * 60, 1); // 5 km/h walking estimate
+        $instruction = $type === 'access'
+            ? "Walk {$distance} km (about {$duration} min) to {$stop['name']}"
+            : "Walk {$distance} km (about {$duration} min) from {$stop['name']} to your destination";
+        if ($distance <= 0.05) {
+            $instruction = $type === 'access' ? "You are already at {$stop['name']}" : 'Your destination is at this stop';
+        }
+
+        return [
+            'type' => 'walking',
+            'instruction' => $instruction,
+            'distance_km' => $distance,
+            'duration_min' => $duration,
+            'distance_source' => 'straight_line',
+            'stop' => [
+                'id' => $stop['id'],
+                'name' => $stop['name'],
+                'latitude' => $stop['latitude'],
+                'longitude' => $stop['longitude'],
+            ],
+            'coordinate' => $coordinate,
+        ];
+    }
+
+    private function haversine(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadius = 6371;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
+
+        return $earthRadius * 2 * asin(min(1, sqrt($a)));
     }
 
     /** @return array<int, array<string, mixed>> */

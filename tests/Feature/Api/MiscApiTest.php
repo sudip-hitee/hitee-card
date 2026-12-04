@@ -27,6 +27,7 @@ class MiscApiTest extends TestCase
 
         Stop::create(['name' => 'Kalanki', 'latitude' => 27.6939, 'longitude' => 85.2817]);
         Stop::create(['name' => 'Koteshwor', 'latitude' => 27.6756, 'longitude' => 85.3460]);
+        $this->artisan('transit:refresh-route-cache');
 
         $response = $this->getJson('/api/misc/stops?search=Kala');
 
@@ -263,5 +264,52 @@ class MiscApiTest extends TestCase
             ->assertJsonPath('content.0.total_fare.formatted', 'Fare unavailable')
             ->assertJsonPath('content.0.total_fare.complete', false)
             ->assertJsonPath('content.0.legs.0.fare_available', false);
+    }
+
+    public function test_transit_cache_can_be_downloaded_for_local_app_storage(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        Stop::create(['name' => 'Cache Stop', 'latitude' => 27.7, 'longitude' => 85.3]);
+        $this->artisan('transit:refresh-route-cache');
+
+        $meta = $this->getJson('/api/misc/transit-cache/meta');
+        $meta->assertStatus(200)
+            ->assertJsonStructure(['content' => ['version', 'generated_at', 'size_bytes', 'checksum']]);
+        $this->assertSame(64, strlen($meta->json('content.checksum')));
+
+        $download = $this->get('/api/misc/transit-cache');
+        $download->assertStatus(200)
+            ->assertHeader('X-Transit-Cache-Checksum', $meta->json('content.checksum'));
+        $this->assertStringContainsString('hitee-transit-cache.json', (string) $download->headers->get('content-disposition'));
+    }
+
+    public function test_route_finder_accepts_coordinates_and_returns_walking_guidance(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Origin Stop', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Destination Stop', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Walking Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        $response = $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 27.7005,
+            'from_longitude' => 85.3005,
+            'to_latitude' => 27.7105,
+            'to_longitude' => 85.3105,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.access.type', 'walking')
+            ->assertJsonPath('content.0.access.stop.name', 'Origin Stop')
+            ->assertJsonPath('content.0.egress.type', 'walking')
+            ->assertJsonPath('content.0.egress.stop.name', 'Destination Stop');
+        $this->assertStringContainsString('Origin Stop', $response->json('content.0.access.instruction'));
+        $this->assertStringContainsString('your destination', $response->json('content.0.egress.instruction'));
+        $this->assertGreaterThan(0, $response->json('content.0.total_walking_distance_km'));
     }
 }

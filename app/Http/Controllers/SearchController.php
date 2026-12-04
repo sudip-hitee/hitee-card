@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\RouteStop;
-use App\Models\User;
 use App\Models\Bus;
+use App\Models\Card;
 use App\Models\Parking;
 use App\Models\Route as RouteModel;
-use App\Models\Card;
+use App\Models\ServicePartner;
+use App\Models\Stop;
+use App\Models\User;
+use App\Services\Transit\TransitRouteCache;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
@@ -23,104 +25,107 @@ class SearchController extends Controller
         // Handle specific type search
         if ($type === 'unassigned_cards') {
             $cards = Card::whereNull('user_id')
-                ->where(function($query) use ($q) {
+                ->where(function ($query) use ($q) {
                     $query->where('card_number', 'LIKE', "%$q%")
-                          ->orWhere('hwid', 'LIKE', "%$q%");
+                        ->orWhere('hwid', 'LIKE', "%$q%");
                 })
                 ->limit(20)
                 ->get();
+
             return response()->json($cards);
         }
 
-        if (!$q || strlen($q) < 2) return response()->json([]);
+        if (! $q || strlen($q) < 2) {
+            return response()->json([]);
+        }
 
         $user = auth()->user();
         $results = [];
 
         // 1. Search Users (Admin Only)
         if ($user->hasRole('super-admin')) {
-            $users = User::where(function($query) use ($q) {
-                    $query->where('name', 'LIKE', "%$q%")
-                          ->orWhere('email', 'LIKE', "%$q%")
-                          ->orWhere('phone_number', 'LIKE', "%$q%");
-                })
+            $users = User::where(function ($query) use ($q) {
+                $query->where('name', 'LIKE', "%$q%")
+                    ->orWhere('email', 'LIKE', "%$q%")
+                    ->orWhere('phone_number', 'LIKE', "%$q%");
+            })
                 ->limit(5)->get();
-            
+
             if ($users->count() > 0) {
-                $results['Users'] = $users->map(fn($u) => [
+                $results['Users'] = $users->map(fn ($u) => [
                     'title' => $u->name,
                     'subtitle' => $u->phone_number ?? $u->email,
                     'url' => route('users.show', $u->id),
-                    'icon' => 'bx-user'
+                    'icon' => 'bx-user',
                 ]);
             }
         }
 
         // 2. Search Buses
-        $busesQuery = Bus::where(function($query) use ($q) {
+        $busesQuery = Bus::where(function ($query) use ($q) {
             $query->where('name', 'LIKE', "%$q%")
-                  ->orWhere('bus_number', 'LIKE', "%$q%")
-                  ->orWhere('hwid', 'LIKE', "%$q%");
+                ->orWhere('bus_number', 'LIKE', "%$q%")
+                ->orWhere('hwid', 'LIKE', "%$q%");
         });
 
         if ($user->hasRole('merchant')) {
             $busesQuery->where('merchant_id', $user->id);
         } elseif ($user->hasRole('staff')) {
             $merchantIds = $user->merchants->pluck('id');
-            $busesQuery->where(function($q) use ($merchantIds, $user) {
+            $busesQuery->where(function ($q) use ($merchantIds, $user) {
                 $q->whereIn('merchant_id', $merchantIds)
-                  ->orWhereHas('assignedStaff', function($sq) use ($user) {
-                      $sq->where('user_id', $user->id);
-                  });
+                    ->orWhereHas('assignedStaff', function ($sq) use ($user) {
+                        $sq->where('user_id', $user->id);
+                    });
             });
         }
 
         $buses = $busesQuery->limit(5)->get();
         if ($buses->count() > 0) {
-            $results['Buses'] = $buses->map(fn($b) => [
+            $results['Buses'] = $buses->map(fn ($b) => [
                 'title' => $b->bus_number,
                 'subtitle' => $b->name,
                 'url' => route('buses.show', $b->id),
-                'icon' => 'bx-bus'
+                'icon' => 'bx-bus',
             ]);
         }
 
         // 3. Search Parkings
-        $parkingsQuery = Parking::where(function($query) use ($q) {
+        $parkingsQuery = Parking::where(function ($query) use ($q) {
             $query->where('name', 'LIKE', "%$q%")
-                  ->orWhere('location', 'LIKE', "%$q%");
+                ->orWhere('location', 'LIKE', "%$q%");
         });
 
         if ($user->hasRole('merchant')) {
             $parkingsQuery->where('merchant_id', $user->id);
         } elseif ($user->hasRole('staff')) {
             $merchantIds = $user->merchants->pluck('id');
-            $parkingsQuery->where(function($q) use ($merchantIds, $user) {
+            $parkingsQuery->where(function ($q) use ($merchantIds, $user) {
                 $q->whereIn('merchant_id', $merchantIds)
-                  ->orWhereHas('assignedStaff', function($sq) use ($user) {
-                      $sq->where('user_id', $user->id);
-                  });
+                    ->orWhereHas('assignedStaff', function ($sq) use ($user) {
+                        $sq->where('user_id', $user->id);
+                    });
             });
         }
 
         $parkings = $parkingsQuery->limit(5)->get();
         if ($parkings->count() > 0) {
-            $results['Parkings'] = $parkings->map(fn($p) => [
+            $results['Parkings'] = $parkings->map(fn ($p) => [
                 'title' => $p->name,
                 'subtitle' => $p->location,
                 'url' => route('parkings.show', $p->id),
-                'icon' => 'bx-map-pin'
+                'icon' => 'bx-map-pin',
             ]);
         }
 
         // 4. Search Routes
         $routes = RouteModel::where('name', 'LIKE', "%$q%")->limit(5)->get();
         if ($routes->count() > 0) {
-            $results['Routes'] = $routes->map(fn($r) => [
+            $results['Routes'] = $routes->map(fn ($r) => [
                 'title' => $r->name,
                 'subtitle' => 'Transit Route',
                 'url' => route('routes.show', $r->id),
-                'icon' => 'bx-git-commit'
+                'icon' => 'bx-git-commit',
             ]);
         }
 
@@ -131,11 +136,11 @@ class SearchController extends Controller
                 ->limit(5)->get();
 
             if ($cards->count() > 0) {
-                $results['Cards'] = $cards->map(fn($c) => [
+                $results['Cards'] = $cards->map(fn ($c) => [
                     'title' => $c->card_number,
-                    'subtitle' => 'Hardware ID: ' . $c->hwid,
+                    'subtitle' => 'Hardware ID: '.$c->hwid,
                     'url' => route('cards.show', $c->id),
-                    'icon' => 'bx-credit-card'
+                    'icon' => 'bx-credit-card',
                 ]);
             }
         }
@@ -152,10 +157,10 @@ class SearchController extends Controller
         $query = User::query();
 
         if ($search) {
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%$search%")
-                  ->orWhere('email', 'LIKE', "%$search%")
-                  ->orWhere('phone_number', 'LIKE', "%$search%");
+                    ->orWhere('email', 'LIKE', "%$search%")
+                    ->orWhere('phone_number', 'LIKE', "%$search%");
             });
         }
 
@@ -165,13 +170,13 @@ class SearchController extends Controller
             'results' => collect($users->items())->map(function ($user) {
                 return [
                     'id' => $user->id,
-                    'text' => $user->name . " (" . ($user->phone_number ?? $user->email) . ") - Bal: Rs. " . number_format($user->balance(), 2),
-                    'balance' => $user->balance()
+                    'text' => $user->name.' ('.($user->phone_number ?? $user->email).') - Bal: Rs. '.number_format($user->balance(), 2),
+                    'balance' => $user->balance(),
                 ];
             })->toArray(),
             'pagination' => [
-                'more' => $users->hasMorePages()
-            ]
+                'more' => $users->hasMorePages(),
+            ],
         ]);
     }
 
@@ -181,13 +186,13 @@ class SearchController extends Controller
     public function merchants(Request $request)
     {
         $search = $request->get('q');
-        $query = User::whereHas('roles', fn($q) => $q->whereIn('slug', ['merchant', 'staff']));
+        $query = User::whereHas('roles', fn ($q) => $q->whereIn('slug', ['merchant', 'staff']));
 
         if ($search) {
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'LIKE', "%$search%")
-                  ->orWhere('email', 'LIKE', "%$search%")
-                  ->orWhere('phone_number', 'LIKE', "%$search%");
+                    ->orWhere('email', 'LIKE', "%$search%")
+                    ->orWhere('phone_number', 'LIKE', "%$search%");
             });
         }
 
@@ -197,12 +202,12 @@ class SearchController extends Controller
             'results' => collect($merchants->items())->map(function ($merchant) {
                 return [
                     'id' => $merchant->id,
-                    'text' => $merchant->name . " (" . ($merchant->phone_number ?? $merchant->email) . ")"
+                    'text' => $merchant->name.' ('.($merchant->phone_number ?? $merchant->email).')',
                 ];
             })->toArray(),
             'pagination' => [
-                'more' => $merchants->hasMorePages()
-            ]
+                'more' => $merchants->hasMorePages(),
+            ],
         ]);
     }
 
@@ -224,20 +229,23 @@ class SearchController extends Controller
                 $query->where('merchant_id', $user->id);
             } elseif ($user->hasRole('staff')) {
                 $merchantIds = $user->merchants->pluck('id');
-                $query->where(function($q) use ($merchantIds, $user) {
+                $query->where(function ($q) use ($merchantIds, $user) {
                     $q->whereIn('merchant_id', $merchantIds)
-                      ->orWhereHas('assignedStaff', function($sq) use ($user) {
-                          $sq->where('user_id', $user->id);
-                      });
+                        ->orWhereHas('assignedStaff', function ($sq) use ($user) {
+                            $sq->where('user_id', $user->id);
+                        });
                 });
             }
 
-            if ($search) $query->where('name', 'LIKE', "%$search%")->orWhere('bus_number', 'LIKE', "%$search%");
+            if ($search) {
+                $query->where('name', 'LIKE', "%$search%")->orWhere('bus_number', 'LIKE', "%$search%");
+            }
 
             $items = $query->paginate(10);
+
             return response()->json([
-                'results' => collect($items->items())->map(fn($item) => ['id' => $item->id, 'text' => $item->name . " (" . $item->bus_number . ")"])->toArray(),
-                'pagination' => ['more' => $items->hasMorePages()]
+                'results' => collect($items->items())->map(fn ($item) => ['id' => $item->id, 'text' => $item->name.' ('.$item->bus_number.')'])->toArray(),
+                'pagination' => ['more' => $items->hasMorePages()],
             ]);
         } elseif ($type === 'parking') {
             $query = Parking::query();
@@ -247,20 +255,23 @@ class SearchController extends Controller
                 $query->where('merchant_id', $user->id);
             } elseif ($user->hasRole('staff')) {
                 $merchantIds = $user->merchants->pluck('id');
-                $query->where(function($q) use ($merchantIds, $user) {
+                $query->where(function ($q) use ($merchantIds, $user) {
                     $q->whereIn('merchant_id', $merchantIds)
-                      ->orWhereHas('assignedStaff', function($sq) use ($user) {
-                          $sq->where('user_id', $user->id);
-                      });
+                        ->orWhereHas('assignedStaff', function ($sq) use ($user) {
+                            $sq->where('user_id', $user->id);
+                        });
                 });
             }
 
-            if ($search) $query->where('name', 'LIKE', "%$search%")->orWhere('location', 'LIKE', "%$search%");
+            if ($search) {
+                $query->where('name', 'LIKE', "%$search%")->orWhere('location', 'LIKE', "%$search%");
+            }
 
             $items = $query->paginate(10);
+
             return response()->json([
-                'results' => collect($items->items())->map(fn($item) => ['id' => $item->id, 'text' => $item->name . " (" . $item->location . ")"])->toArray(),
-                'pagination' => ['more' => $items->hasMorePages()]
+                'results' => collect($items->items())->map(fn ($item) => ['id' => $item->id, 'text' => $item->name.' ('.$item->location.')'])->toArray(),
+                'pagination' => ['more' => $items->hasMorePages()],
             ]);
         }
 
@@ -272,23 +283,20 @@ class SearchController extends Controller
      */
     public function stops(Request $request)
     {
-        $search = $request->get('q');
-        $query = \App\Models\Stop::query();
-
-        if ($search) {
-            $query->where('name', 'LIKE', "%$search%");
-        }
-
-        $stops = $query->paginate(10);
+        $result = app(TransitRouteCache::class)->searchStops(
+            $request->get('q'),
+            10,
+            max(1, (int) $request->get('page', 1)),
+        );
 
         return response()->json([
-            'results' => collect($stops->items())->map(fn($s) => [
-                'id' => $s->id, 
-                'text' => $s->name,
-                'lat' => $s->latitude,
-                'lng' => $s->longitude
+            'results' => collect($result['items'])->map(fn (array $stop) => [
+                'id' => $stop['id'],
+                'text' => $stop['name'],
+                'lat' => $stop['latitude'],
+                'lng' => $stop['longitude'],
             ])->toArray(),
-            'pagination' => ['more' => $stops->hasMorePages()]
+            'pagination' => ['more' => $result['has_more']],
         ]);
     }
 
@@ -300,11 +308,13 @@ class SearchController extends Controller
         $from = $request->get('from');
         $to = $request->get('to');
 
-        if (!$from || !$to) return response()->json(['buses' => []]);
+        if (! $from || ! $to) {
+            return response()->json(['buses' => []]);
+        }
 
-        $routes = RouteModel::whereHas('stops', function($q) use ($from) {
+        $routes = RouteModel::whereHas('stops', function ($q) use ($from) {
             $q->where('stop_name', $from);
-        })->whereHas('stops', function($q) use ($to) {
+        })->whereHas('stops', function ($q) use ($to) {
             $q->where('stop_name', $to);
         })->with(['buses.merchant', 'stops'])->get();
 
@@ -325,7 +335,7 @@ class SearchController extends Controller
                         'merchant' => $bus->merchant->name,
                         'route' => $route->name,
                         'fare' => $bus->activeFare ? $bus->activeFare->name : 'Standard',
-                        'url' => route('buses.show', $bus->id)
+                        'url' => route('buses.show', $bus->id),
                     ]);
                 }
             }
@@ -348,31 +358,31 @@ class SearchController extends Controller
         $radius = 5; // km
 
         // Haversine formula — bound parameters, never interpolated
-        $haversine = "(6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude))))";
+        $haversine = '(6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude))))';
         $bindings = [$lat, $lng, $lat];
 
         $buses = Bus::select(['id', 'name', 'bus_number', 'latitude', 'longitude'])
             ->selectRaw("$haversine AS distance", $bindings)
-            ->having("distance", "<=", $radius)
-            ->orderBy("distance")
+            ->having('distance', '<=', $radius)
+            ->orderBy('distance')
             ->get();
 
         $parkings = Parking::select(['id', 'name', 'location', 'latitude', 'longitude'])
             ->selectRaw("$haversine AS distance", $bindings)
-            ->having("distance", "<=", $radius)
-            ->orderBy("distance")
+            ->having('distance', '<=', $radius)
+            ->orderBy('distance')
             ->get();
 
-        $servicePartners = \App\Models\ServicePartner::select(['id', 'name', 'service_type', 'address', 'latitude', 'longitude'])
+        $servicePartners = ServicePartner::select(['id', 'name', 'service_type', 'address', 'latitude', 'longitude'])
             ->selectRaw("$haversine AS distance", $bindings)
-            ->having("distance", "<=", $radius)
-            ->orderBy("distance")
+            ->having('distance', '<=', $radius)
+            ->orderBy('distance')
             ->get();
 
-        $stops = \App\Models\Stop::select(['id', 'name', 'latitude', 'longitude'])
+        $stops = Stop::select(['id', 'name', 'latitude', 'longitude'])
             ->selectRaw("$haversine AS distance", $bindings)
-            ->having("distance", "<=", $radius)
-            ->orderBy("distance")
+            ->having('distance', '<=', $radius)
+            ->orderBy('distance')
             ->get();
 
         return response()->json([
@@ -384,8 +394,8 @@ class SearchController extends Controller
                 'buses' => $buses->count(),
                 'parkings' => $parkings->count(),
                 'service_partners' => $servicePartners->count(),
-                'stops' => $stops->count()
-            ]
+                'stops' => $stops->count(),
+            ],
         ]);
     }
 }

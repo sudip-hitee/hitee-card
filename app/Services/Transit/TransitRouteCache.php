@@ -102,6 +102,38 @@ class TransitRouteCache
         return $data;
     }
 
+    /** @return array<int, array<string, mixed>> */
+    public function searchStops(?string $search = null, int $limit = 20, int $page = 1): array
+    {
+        $stops = array_values($this->load()['stops']);
+        if ($search !== null && trim($search) !== '') {
+            $needle = mb_strtolower(trim($search));
+            $stops = array_values(array_filter($stops, fn (array $stop) => str_contains(mb_strtolower($stop['name']), $needle)));
+        }
+
+        $offset = max(0, ($page - 1) * $limit);
+
+        return [
+            'items' => array_slice($stops, $offset, $limit),
+            'total' => count($stops),
+            'has_more' => count($stops) > $offset + $limit,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function meta(): array
+    {
+        $data = $this->load();
+        $path = $this->path();
+
+        return [
+            'version' => $data['version'] ?? 1,
+            'generated_at' => $data['generated_at'] ?? null,
+            'size_bytes' => filesize($path) ?: 0,
+            'checksum' => hash_file('sha256', $path),
+        ];
+    }
+
     public function path(): string
     {
         return Storage::path(self::STORAGE_PATH);
