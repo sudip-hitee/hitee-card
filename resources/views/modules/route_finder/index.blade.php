@@ -63,11 +63,11 @@
                 </div>
             </div>
         @else
-            @foreach($options as $index => $legs)
+            @foreach($options as $index => $option)
                 @php
-                    $totalFare = collect($legs)->sum('fare');
-                    $totalDist = collect($legs)->sum('distance');
-                    $isDirect = count($legs) === 1;
+                    $totalFare = $option['total_fare_pts'];
+                    $totalDist = $option['total_distance_km'];
+                    $isDirect = count($option['legs']) === 1;
                 @endphp
                 <div class="card mb-4 shadow-sm">
                     <div class="card-header d-flex justify-content-between align-items-center py-3 border-bottom bg-lighter">
@@ -76,24 +76,24 @@
                             @if($isDirect)
                                 <span class="badge bg-label-success">Direct Route</span>
                             @else
-                                <span class="badge bg-label-warning">{{ count($legs) - 1 }} Transfer(s)</span>
+                                <span class="badge bg-label-warning">{{ count($option['legs']) - 1 }} Transfer(s)</span>
                             @endif
                         </div>
                         <div class="text-end">
-                            <h5 class="mb-0 text-primary fw-bold">Rs. {{ number_format($totalFare, 2) }}</h5>
+                            <h5 class="mb-0 text-primary fw-bold">{{ $totalFare === null ? 'Fare unavailable' : 'Rs. '.number_format($totalFare, 2) }}</h5>
                             <small class="text-muted">{{ number_format($totalDist, 2) }} km total</small>
                         </div>
                     </div>
                     <div class="card-body pt-4">
                         <div class="journey-timeline ms-2">
-                            @foreach($legs as $legIdx => $leg)
+                            @foreach($option['legs'] as $legIdx => $leg)
                                 <!-- Board Leg -->
                                 <div class="journey-step">
                                     <div class="step-marker {{ $legIdx > 0 ? 'transfer' : '' }}"></div>
                                     <div class="d-flex justify-content-between align-items-start mb-2">
                                         <div class="w-100">
                                             <div class="d-flex align-items-center mb-1">
-                                                <h6 class="mb-0 fw-bold text-heading me-2">{{ $leg['from']->name }}</h6>
+                                                <h6 class="mb-0 fw-bold text-heading me-2">{{ $leg['from_stop'] }}</h6>
                                                 <div class="badge bg-label-primary p-1 px-2 d-inline-flex align-items-center" style="font-size: 0.65rem; line-height: 1;">
                                                     <i class="bx bx-log-in-circle me-1" style="font-size: 0.8rem;"></i> {{ $legIdx == 0 ? 'Start' : 'Transfer' }}
                                                 </div>
@@ -114,25 +114,25 @@
                                                     <span class="avatar-initial rounded bg-label-primary"><i class="bx bx-bus"></i></span>
                                                 </div>
                                                 <div>
-                                                    <div class="fw-bold text-heading">Take: {{ $leg['route']->name }}</div>
-                                                    <small class="text-muted">Available: {{ $leg['route']->buses->take(3)->pluck('bus_number')->implode(', ') }}</small>
+                                                    <div class="fw-bold text-heading">Take: {{ $leg['route_name'] }}</div>
+                                                    <small class="text-muted">Available: {{ collect($leg['buses'])->take(3)->pluck('bus_number')->implode(', ') ?: 'No live vehicle assigned' }}</small>
                                                 </div>
                                             </div>
                                             <div class="text-end">
-                                                <span class="fw-bold d-block text-dark">Rs. {{ number_format($leg['fare'], 2) }}</span>
-                                                <small class="text-muted">{{ number_format($leg['distance'], 2) }} km</small>
+                                                <span class="fw-bold d-block text-dark">{{ $leg['fare']['formatted'] }}</span>
+                                                <small class="text-muted">{{ number_format($leg['distance_km'], 2) }} km</small>
                                             </div>
                                         </div>
 
                                         <!-- Intermediate Stops -->
-                                        @if(isset($leg['intermediates']) && $leg['intermediates']->isNotEmpty())
+                                        @if(isset($leg['intermediates']) && count($leg['intermediates']) > 0)
                                             <button class="btn btn-link btn-xs p-0 text-decoration-none mt-2 fw-medium" type="button" data-bs-toggle="collapse" data-bs-target="#stops-{{ $index }}-{{ $legIdx }}">
-                                                <i class="bx bx-list-ul me-1"></i> Passing through {{ $leg['intermediates']->count() }} stops <i class="bx bx-chevron-down"></i>
+                                                <i class="bx bx-list-ul me-1"></i> Passing through {{ count($leg['intermediates']) }} stops <i class="bx bx-chevron-down"></i>
                                             </button>
                                             <div class="collapse" id="stops-{{ $index }}-{{ $legIdx }}">
                                                 <ul class="intermediate-list mt-3">
                                                     @foreach($leg['intermediates'] as $iStop)
-                                                        <li class="intermediate-stop mb-1">{{ $iStop->name }}</li>
+                                                        <li class="intermediate-stop mb-1">{{ $iStop }}</li>
                                                     @endforeach
                                                 </ul>
                                             </div>
@@ -146,7 +146,7 @@
                                         <div class="step-marker destination"></div>
                                         <div class="w-100">
                                             <div class="d-flex align-items-center mb-1">
-                                                <h6 class="mb-0 fw-bold text-success me-2">{{ $leg['to']->name }}</h6>
+                                                <h6 class="mb-0 fw-bold text-success me-2">{{ $leg['to_stop'] }}</h6>
                                                 <div class="d-inline-flex align-items-center text-muted" style="font-size: 0.65rem;">
                                                     <i class="bx bxs-check-circle text-success me-1" style="font-size: 0.8rem;"></i> Destination
                                                 </div>

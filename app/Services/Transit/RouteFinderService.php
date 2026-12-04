@@ -108,13 +108,15 @@ class RouteFinderService
         }
 
         return [
-            'route' => ['id' => $route['id'], 'name' => $route['name'], 'direction' => $route['direction']],
+            'route' => ['id' => $route['id'], 'name' => $route['name'], 'direction' => $route['direction'], 'buses' => $route['buses'] ?? []],
             'from' => $data['stops'][$fromStopId],
             'to' => $data['stops'][$toStopId],
             'fare' => $fare,
             'distance' => $distance,
             'distance_source' => $route['path']['source'],
             'intermediates' => array_slice(array_column($route['stops'], 'name'), $startIndex + 1, max(0, $endIndex - $startIndex - 1)),
+            'from_available_lines' => $this->availableLines($data, $fromStopId),
+            'to_available_lines' => $this->availableLines($data, $toStopId),
         ];
     }
 
@@ -144,6 +146,19 @@ class RouteFinderService
         return null;
     }
 
+    /** @return array<int, string> */
+    private function availableLines(array $data, int $stopId): array
+    {
+        $lines = [];
+        foreach ($data['routes'] as $route) {
+            if (in_array($stopId, $this->routeStopIds($route), true)) {
+                $lines[] = $route['name'];
+            }
+        }
+
+        return array_slice(array_values(array_unique($lines)), 0, 5);
+    }
+
     /** @return array<int, int> */
     private function routeStopIds(array $route): array
     {
@@ -165,6 +180,7 @@ class RouteFinderService
                 return [
                     'route_id' => $leg['route']['id'],
                     'route_name' => $leg['route']['name'],
+                    'buses' => $leg['route']['buses'] ?? [],
                     'direction' => $leg['route']['direction'],
                     'fare_pts' => $leg['fare'],
                     'fare' => $this->farePayload($leg['fare'], $leg['fare'] !== null),
@@ -176,6 +192,8 @@ class RouteFinderService
                     'to_stop_id' => $leg['to']['id'],
                     'to_stop' => $leg['to']['name'],
                     'intermediates' => $leg['intermediates'],
+                    'from_available_lines' => $leg['from_available_lines'],
+                    'to_available_lines' => $leg['to_available_lines'],
                 ];
             }, $option),
         ];

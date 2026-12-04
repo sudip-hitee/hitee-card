@@ -28,7 +28,7 @@ class TransitRouteCache
     public function refresh(): array
     {
         $stops = Stop::orderBy('id')->get();
-        $routes = Route::with(['stops', 'fares.matrices'])->orderBy('id')->get();
+        $routes = Route::with(['stops', 'fares.matrices', 'buses'])->orderBy('id')->get();
         $paths = app(RoutePathService::class)->legMetadataForRoutes($routes);
 
         $data = [
@@ -47,6 +47,11 @@ class TransitRouteCache
 
                 return [
                     'id' => (int) $route->id,
+                    'buses' => $route->buses->filter(fn ($bus) => $bus->fleet_vehicle_id !== null)->map(fn ($bus) => [
+                        'id' => (int) $bus->id,
+                        'bus_number' => $bus->bus_number,
+                        'name' => $bus->name,
+                    ])->values()->all(),
                     'name' => $route->name,
                     'direction' => $route->direction,
                     'stops' => $route->stops->map(fn ($stop) => [
