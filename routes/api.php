@@ -11,17 +11,31 @@ use App\Http\Controllers\Api\Customer\AuthController;
 |--------------------------------------------------------------------------
 */
 use App\Http\Controllers\Api\Customer\BannerController;
+use App\Http\Controllers\Api\Customer\CardController;
 use App\Http\Controllers\Api\Customer\FareRulesController;
 use App\Http\Controllers\Api\Customer\HomepageController;
 use App\Http\Controllers\Api\Customer\MiscController;
+use App\Http\Controllers\Api\Customer\NotificationController;
 use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\Customer\SupportController;
 use App\Http\Controllers\Api\Customer\TapController;
 use App\Http\Controllers\Api\Customer\WalletController;
+use App\Http\Controllers\Api\Integration\FleetPositionController;
+use App\Http\Controllers\Api\Merchant\AuthController as MerchantAuthController;
+use App\Http\Controllers\Api\Merchant\BannerController as MerchantBannerController;
+use App\Http\Controllers\Api\Merchant\BusController as MerchantBusController;
+use App\Http\Controllers\Api\Merchant\DashboardController as MerchantDashboardController;
+use App\Http\Controllers\Api\Merchant\ParkingController as MerchantParkingController;
+use App\Http\Controllers\Api\Merchant\ProfileController as MerchantProfileController;
+use App\Http\Controllers\Api\Merchant\SupportController as MerchantSupportController;
 use App\Http\Controllers\Api\TestTapController;
 use App\Http\Controllers\CardManagement\CardRegistrationBridgeController;
 use App\Http\Controllers\CardManagement\ValidatorTapController;
+use App\Http\Controllers\CardPageController;
 use App\Http\Controllers\CardReaderController;
+use App\Http\Middleware\CardManagement\CardManagementAuth;
+use App\Http\Middleware\CardManagement\ValidatorDeviceAuth;
+use App\Http\Middleware\VerifyFleetWebhookSignature;
 use Illuminate\Support\Facades\Route;
 
 // Test API for Tap Toggle — bench-testing endpoints that debit real
@@ -39,8 +53,8 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->prefix('reader')->group(fu
     Route::get('/check-uid', [CardReaderController::class, 'checkUid']);
 });
 
-Route::post('/integrations/fleet/positions', [\App\Http\Controllers\Api\Integration\FleetPositionController::class, 'store'])
-    ->middleware([\App\Http\Middleware\VerifyFleetWebhookSignature::class, 'throttle:240,1']);
+Route::post('/integrations/fleet/positions', [FleetPositionController::class, 'store'])
+    ->middleware([VerifyFleetWebhookSignature::class, 'throttle:240,1']);
 
 // 1. Public Homepage & Search (No Auth Required)
 Route::group([], function () {
@@ -115,6 +129,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Misc Group
     Route::prefix('misc')->group(function () {
         Route::get('/stops', [MiscController::class, 'searchStops']);
+        Route::get('/stops-cache/meta', [MiscController::class, 'stopsCacheMeta']);
+        Route::get('/stops-cache', [MiscController::class, 'stopsCacheDownload']);
         Route::get('/transit-cache/meta', [MiscController::class, 'transitCacheMeta']);
         Route::get('/transit-cache', [MiscController::class, 'transitCacheDownload']);
         Route::get('/route-finder', [MiscController::class, 'routeFinder']);
@@ -130,18 +146,6 @@ Route::middleware('auth:sanctum')->group(function () {
 | Merchant App APIs
 |--------------------------------------------------------------------------
 */
-use App\Http\Controllers\Api\Customer\CardController;
-use App\Http\Controllers\Api\Customer\NotificationController;
-use App\Http\Controllers\Api\Merchant\AuthController as MerchantAuthController;
-use App\Http\Controllers\Api\Merchant\BannerController as MerchantBannerController;
-use App\Http\Controllers\Api\Merchant\BusController as MerchantBusController;
-use App\Http\Controllers\Api\Merchant\DashboardController as MerchantDashboardController;
-use App\Http\Controllers\Api\Merchant\ParkingController as MerchantParkingController;
-use App\Http\Controllers\Api\Merchant\ProfileController as MerchantProfileController;
-use App\Http\Controllers\Api\Merchant\SupportController as MerchantSupportController;
-use App\Http\Controllers\CardPageController;
-use App\Http\Middleware\CardManagement\CardManagementAuth;
-use App\Http\Middleware\CardManagement\ValidatorDeviceAuth;
 
 Route::prefix('merchant')->group(function () {
     // 1. Merchant Authentication

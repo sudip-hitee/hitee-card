@@ -312,4 +312,85 @@ class MiscApiTest extends TestCase
         $this->assertStringContainsString('your destination', $response->json('content.0.egress.instruction'));
         $this->assertGreaterThan(0, $response->json('content.0.total_walking_distance_km'));
     }
+
+    public function test_coordinate_inputs_must_be_complete_valid_pairs(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $stop = Stop::create(['name' => 'Validation Stop', 'latitude' => 27.7, 'longitude' => 85.3]);
+
+        $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 'not-a-coordinate',
+            'from_longitude' => 85.3,
+            'to_stop_id' => $stop->id,
+        ]))->assertStatus(422);
+
+        $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 27.7,
+            'to_stop_id' => $stop->id,
+        ]))->assertStatus(422)
+            ->assertJsonStructure(['content' => ['from_longitude']]);
+    }
+
+    public function test_random_far_coordinate_still_resolves_to_nearest_stop(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Nearest Origin', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Nearest Destination', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Random Coordinate Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        $response = $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 20,
+            'from_longitude' => 80,
+            'to_latitude' => 30,
+            'to_longitude' => 90,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.access.stop.name', 'Nearest Origin')
+            ->assertJsonPath('content.0.egress.stop.name', 'Nearest Destination')
+            ->assertJsonPath('content.0.access.distance_source', 'straight_line');
+        $this->assertGreaterThan(1000, $response->json('content.0.access.distance_km'));
+    }
+
+    public function test_stop_based_route_finder_does_not_add_walking_legs(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Stop Only A', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Stop Only B', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Stop Only Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        $this->getJson("/api/misc/route-finder?from_stop_id={$stop1->id}&to_stop_id={$stop2->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('content.0.access', null)
+            ->assertJsonPath('content.0.egress', null)
+            ->assertJsonPath('content.0.total_walking_distance_km', 0);
+    }
+
+    public function test_stops_cache_can_be_downloaded_for_local_app_storage(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        Stop::create(['name' => 'Stop Cache Only', 'latitude' => 27.7, 'longitude' => 85.3]);
+        $this->artisan('transit:refresh-route-cache');
+
+        $meta = $this->getJson('/api/misc/stops-cache/meta');
+        $meta->assertStatus(200)
+            ->assertJsonStructure(['content' => ['version', 'generated_at', 'size_bytes', 'checksum']]);
+
+        $download = $this->get('/api/misc/stops-cache');
+        $download->assertStatus(200)
+            ->assertHeader('X-Stops-Cache-Checksum', $meta->json('content.checksum'));
+        $this->assertStringContainsString('hitee-stops-cache.json', (string) $download->headers->get('content-disposition'));
+    }
 }

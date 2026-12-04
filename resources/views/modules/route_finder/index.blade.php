@@ -29,15 +29,23 @@
                     <div class="row g-3 align-items-end">
                         <div class="col-md-5">
                             <label class="form-label fw-medium" for="from">From Stop</label>
-                            <select name="from" id="from" class="form-select select2-ajax-stops" required>
+                            <select name="from" id="from" class="form-select select2-ajax-stops">
                                 @if(isset($fromId) && $fromId) <option value="{{ $fromId }}" selected>{{ $from }}</option> @endif
                             </select>
+                            <input type="hidden" name="from_latitude" id="from_latitude" value="{{ request('from_latitude') }}">
+                            <input type="hidden" name="from_longitude" id="from_longitude" value="{{ request('from_longitude') }}">
+                            <button type="button" id="useCurrentLocation" class="btn btn-link btn-sm p-0 mt-1 text-decoration-none">
+                                <i class="bx bx-target-lock"></i> Use my current location
+                            </button>
+                            <small id="currentLocationStatus" class="text-muted d-block"></small>
                         </div>
                         <div class="col-md-5">
                             <label class="form-label fw-medium" for="to">To Stop</label>
-                            <select name="to" id="to" class="form-select select2-ajax-stops" required>
+                            <select name="to" id="to" class="form-select select2-ajax-stops">
                                 @if(isset($toId) && $toId) <option value="{{ $toId }}" selected>{{ $to }}</option> @endif
                             </select>
+                            <input type="hidden" name="to_latitude" id="to_latitude" value="{{ request('to_latitude') }}">
+                            <input type="hidden" name="to_longitude" id="to_longitude" value="{{ request('to_longitude') }}">
                         </div>
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-primary w-100">
@@ -49,6 +57,12 @@
             </div>
         </div>
     </div>
+
+    @if(!empty($error))
+    <div class="col-md-12">
+        <div class="alert alert-warning">{{ $error }}</div>
+    </div>
+    @endif
 
     @if($from && $to)
     <div class="col-md-12">
@@ -85,6 +99,12 @@
                         </div>
                     </div>
                     <div class="card-body pt-4">
+                        @if(!empty($option['access']))
+                            <div class="alert alert-primary py-2 d-flex align-items-center">
+                                <i class="bx bx-walk me-2 fs-5"></i>
+                                <span>{{ $option['access']['instruction'] }}</span>
+                            </div>
+                        @endif
                         <div class="journey-timeline ms-2">
                             @foreach($option['legs'] as $legIdx => $leg)
                                 <!-- Board Leg -->
@@ -162,6 +182,12 @@
                                 @endif
                             @endforeach
                         </div>
+                        @if(!empty($option['egress']))
+                            <div class="alert alert-success py-2 d-flex align-items-center mt-3 mb-0">
+                                <i class="bx bx-walk me-2 fs-5"></i>
+                                <span>{{ $option['egress']['instruction'] }}</span>
+                            </div>
+                        @endif
                     </div>
                 </div>
             @endforeach
@@ -186,6 +212,36 @@
             placeholder: 'Select a stop...',
             minimumInputLength: 1,
             width: '100%'
+        });
+
+        $('#from').on('change', function () {
+            if ($(this).val()) {
+                $('#from_latitude,#from_longitude').val('');
+                $('#currentLocationStatus').text('');
+            }
+        });
+        $('#to').on('change', function () {
+            if ($(this).val()) {
+                $('#to_latitude,#to_longitude').val('');
+            }
+        });
+
+        $('#useCurrentLocation').on('click', function () {
+            if (!navigator.geolocation) {
+                $('#currentLocationStatus').text('Geolocation is not supported on this device.');
+                return;
+            }
+            $('#currentLocationStatus').text('Detecting current location...');
+            navigator.geolocation.getCurrentPosition(function (position) {
+                $('#from_latitude').val(position.coords.latitude.toFixed(7));
+                $('#from_longitude').val(position.coords.longitude.toFixed(7));
+                $('#from').val(null).trigger('change');
+                $('#from_latitude').val(position.coords.latitude.toFixed(7));
+                $('#from_longitude').val(position.coords.longitude.toFixed(7));
+                $('#currentLocationStatus').text('Current location will be used; the nearest stop will be selected automatically.');
+            }, function () {
+                $('#currentLocationStatus').text('Unable to detect your location.');
+            }, { timeout: 8000 });
         });
     });
 </script>

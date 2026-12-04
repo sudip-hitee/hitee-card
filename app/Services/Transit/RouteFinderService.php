@@ -49,6 +49,10 @@ class RouteFinderService
             $data = $this->cache->refresh();
         }
 
+        if (! $fromStopId || ! $toStopId || ! isset($data['stops'][$fromStopId], $data['stops'][$toStopId])) {
+            throw new \InvalidArgumentException('Selected stop is not available in the transit cache yet');
+        }
+
         if ($fromStopId === $toStopId) {
             throw new \InvalidArgumentException('Start and end stops cannot be the same');
         }

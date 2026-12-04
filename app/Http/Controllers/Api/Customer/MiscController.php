@@ -212,6 +212,32 @@ class MiscController extends Controller
     }
 
     /**
+     * GET /api/misc/stops-cache/meta
+     *
+     * Lightweight metadata for the stop-autocomplete cache.
+     */
+    public function stopsCacheMeta()
+    {
+        return apiResponse(true, 'Stops cache metadata fetched successfully', app(TransitRouteCache::class)->stopsMeta());
+    }
+
+    /**
+     * GET /api/misc/stops-cache
+     *
+     * Download only the stop-autocomplete cache for local use in the app.
+     */
+    public function stopsCacheDownload()
+    {
+        $cache = app(TransitRouteCache::class);
+        $cache->loadStops();
+
+        return response()->download($cache->stopsPath(), 'hitee-stops-cache.json', [
+            'Content-Type' => 'application/json',
+            'X-Stops-Cache-Checksum' => $cache->stopsMeta()['checksum'],
+        ]);
+    }
+
+    /**
      * GET /api/misc/transit-cache/meta
      *
      * Small metadata endpoint mobile apps can poll before downloading the cache.

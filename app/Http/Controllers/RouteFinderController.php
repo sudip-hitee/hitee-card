@@ -10,19 +10,43 @@ class RouteFinderController extends Controller
 {
     public function index(Request $request, RouteFinderService $routeFinder)
     {
+        $request->validate([
+            'from' => 'required_without:from_latitude|nullable|integer|exists:stops,id',
+            'to' => 'required_without:to_latitude|nullable|integer|exists:stops,id',
+            'from_latitude' => 'required_with:from_longitude|nullable|numeric|between:-90,90',
+            'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
+            'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
+            'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
+        ]);
+
         $fromId = $request->integer('from') ?: null;
         $toId = $request->integer('to') ?: null;
+        $input = [
+            'from_stop_id' => $fromId,
+            'to_stop_id' => $toId,
+        ];
+        foreach (['from', 'to'] as $prefix) {
+            if ($request->filled($prefix.'_latitude') && $request->filled($prefix.'_longitude')) {
+                $input[$prefix.'_latitude'] = $request->input($prefix.'_latitude');
+                $input[$prefix.'_longitude'] = $request->input($prefix.'_longitude');
+            }
+        }
 
         $fromStop = $fromId ? Stop::find($fromId) : null;
         $toStop = $toId ? Stop::find($toId) : null;
-        $from = $fromStop?->name;
-        $to = $toStop?->name;
+        $from = $fromStop?->name ?? (isset($input['from_latitude']) ? 'Current location' : null);
+        $to = $toStop?->name ?? (isset($input['to_latitude']) ? 'Destination location' : null);
         $options = collect();
+        $error = null;
 
-        if ($fromStop && $toStop && $fromId !== $toId) {
-            $options = collect($routeFinder->find($fromId, $toId));
+        if (($fromStop || isset($input['from_latitude'])) && ($toStop || isset($input['to_latitude']))) {
+            try {
+                $options = collect($routeFinder->plan($input));
+            } catch (\InvalidArgumentException $exception) {
+                $error = $exception->getMessage();
+            }
         }
 
-        return view('modules.route_finder.index', compact('from', 'to', 'fromId', 'toId', 'options'));
+        return view('modules.route_finder.index', compact('from', 'to', 'fromId', 'toId', 'options', 'error'));
     }
 }

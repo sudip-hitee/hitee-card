@@ -11,6 +11,8 @@ class TransitRouteCache
 {
     public const STORAGE_PATH = 'transit/route-finder.json';
 
+    public const STOPS_STORAGE_PATH = 'transit/stops.json';
+
     /** @return array<string, mixed> */
     public function load(): array
     {
@@ -27,21 +29,14 @@ class TransitRouteCache
     /** @return array<string, mixed> */
     public function refresh(): array
     {
-        $stops = Stop::orderBy('id')->get();
+        $stopData = $this->refreshStops();
         $routes = Route::with(['stops', 'fares.matrices', 'buses'])->orderBy('id')->get();
         $paths = app(RoutePathService::class)->legMetadataForRoutes($routes);
 
         $data = [
             'version' => 1,
             'generated_at' => now()->toIso8601String(),
-            'stops' => $stops->mapWithKeys(fn ($stop) => [
-                $stop->id => [
-                    'id' => (int) $stop->id,
-                    'name' => $stop->name,
-                    'latitude' => (float) $stop->latitude,
-                    'longitude' => (float) $stop->longitude,
-                ],
-            ])->all(),
+            'stops' => $stopData['stops'],
             'routes' => $routes->map(function ($route) use ($paths) {
                 $path = $paths[$route->id] ?? ['source' => 'straight_line', 'distance_km' => 0, 'duration_min' => null, 'legs' => []];
 
@@ -95,9 +90,41 @@ class TransitRouteCache
         }
         $data['routes_by_stop'] = $routesByStop;
 
-        $temporaryPath = self::STORAGE_PATH.'.tmp';
-        Storage::put($temporaryPath, json_encode($data, JSON_UNESCAPED_UNICODE));
-        Storage::move($temporaryPath, self::STORAGE_PATH, true);
+        $this->writeJsonAtomically(self::STORAGE_PATH, $data);
+
+        return $data;
+    }
+
+    /** @return array<string, mixed> */
+    public function loadStops(): array
+    {
+        if (Storage::exists(self::STOPS_STORAGE_PATH)) {
+            $data = json_decode((string) Storage::get(self::STOPS_STORAGE_PATH), true);
+            if (is_array($data) && isset($data['stops'])) {
+                return $data;
+            }
+        }
+
+        return $this->refreshStops();
+    }
+
+    /** @return array<string, mixed> */
+    public function refreshStops(): array
+    {
+        $data = [
+            'version' => 1,
+            'generated_at' => now()->toIso8601String(),
+            'stops' => Stop::orderBy('id')->get()->mapWithKeys(fn ($stop) => [
+                $stop->id => [
+                    'id' => (int) $stop->id,
+                    'name' => $stop->name,
+                    'latitude' => (float) $stop->latitude,
+                    'longitude' => (float) $stop->longitude,
+                ],
+            ])->all(),
+        ];
+
+        $this->writeJsonAtomically(self::STOPS_STORAGE_PATH, $data);
 
         return $data;
     }
@@ -105,7 +132,7 @@ class TransitRouteCache
     /** @return array<int, array<string, mixed>> */
     public function searchStops(?string $search = null, int $limit = 20, int $page = 1): array
     {
-        $stops = array_values($this->load()['stops']);
+        $stops = array_values($this->loadStops()['stops']);
         if ($search !== null && trim($search) !== '') {
             $needle = mb_strtolower(trim($search));
             $stops = array_values(array_filter($stops, fn (array $stop) => str_contains(mb_strtolower($stop['name']), $needle)));
@@ -132,6 +159,32 @@ class TransitRouteCache
             'size_bytes' => filesize($path) ?: 0,
             'checksum' => hash_file('sha256', $path),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public function stopsMeta(): array
+    {
+        $data = $this->loadStops();
+        $path = $this->stopsPath();
+
+        return [
+            'version' => $data['version'] ?? 1,
+            'generated_at' => $data['generated_at'] ?? null,
+            'size_bytes' => filesize($path) ?: 0,
+            'checksum' => hash_file('sha256', $path),
+        ];
+    }
+
+    public function stopsPath(): string
+    {
+        return Storage::path(self::STOPS_STORAGE_PATH);
+    }
+
+    private function writeJsonAtomically(string $path, array $data): void
+    {
+        $temporaryPath = $path.'.tmp';
+        Storage::put($temporaryPath, json_encode($data, JSON_UNESCAPED_UNICODE));
+        Storage::move($temporaryPath, $path, true);
     }
 
     public function path(): string
