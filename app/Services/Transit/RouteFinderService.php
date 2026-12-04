@@ -37,6 +37,10 @@ class RouteFinderService
             }
         }
 
+        if ($directPaths !== []) {
+            return $directPaths;
+        }
+
         $transferPenalty = 5.0;
         $distances = array_fill_keys(array_map('intval', array_keys($data['stops'])), INF);
         $distances[$startStopId] = 0.0;
@@ -50,7 +54,7 @@ class RouteFinderService
                 break;
             }
 
-            foreach ($routes as $route) {
+            foreach ($this->routesServingStop($data, $u) as $route) {
                 $stopIds = $this->routeStopIds($route);
                 $uIndex = array_search($u, $stopIds, true);
                 if ($uIndex === false) {
@@ -137,13 +141,23 @@ class RouteFinderService
             ->sortByDesc(fn (array $fare) => $fare['effective_from'] ?? '');
         foreach ($fares as $fare) {
             foreach ($fare['matrices'] as $matrix) {
-                if ((int) $matrix['from_route_stop_id'] === $fromRouteStopId && (int) $matrix['to_route_stop_id'] === $toRouteStopId) {
-                    return (float) $matrix['amount'];
+                if ((int) $matrix[0] === $fromRouteStopId && (int) $matrix[1] === $toRouteStopId) {
+                    return (float) $matrix[2];
                 }
             }
         }
 
         return null;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function routesServingStop(array $data, int $stopId): array
+    {
+        if (isset($data['routes_by_stop'][$stopId])) {
+            return array_map(fn (int $index) => $data['routes'][$index], $data['routes_by_stop'][$stopId]);
+        }
+
+        return array_values(array_filter($data['routes'], fn (array $route) => in_array($stopId, $this->routeStopIds($route), true)));
     }
 
     /** @return array<int, string> */

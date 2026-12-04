@@ -66,10 +66,12 @@ class TransitRouteCache
                         'id' => (int) $fare->id,
                         'status' => $fare->status,
                         'effective_from' => $fare->effective_from ? (string) $fare->effective_from : null,
+                        // Compact [from_route_stop_id, to_route_stop_id, amount]
+                        // tuples keep the multi-megabyte route cache fast to decode.
                         'matrices' => $fare->matrices->map(fn ($matrix) => [
-                            'from_route_stop_id' => (int) $matrix->from_stop_id,
-                            'to_route_stop_id' => (int) $matrix->to_stop_id,
-                            'amount' => (float) $matrix->amount,
+                            (int) $matrix->from_stop_id,
+                            (int) $matrix->to_stop_id,
+                            (float) $matrix->amount,
                         ])->values()->all(),
                     ])->values()->all(),
                     'path' => [
@@ -85,7 +87,17 @@ class TransitRouteCache
             })->values()->all(),
         ];
 
-        Storage::put(self::STORAGE_PATH, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        $routesByStop = [];
+        foreach ($data['routes'] as $routeIndex => $route) {
+            foreach ($route['stops'] as $stop) {
+                $routesByStop[(int) $stop['stop_id']][] = $routeIndex;
+            }
+        }
+        $data['routes_by_stop'] = $routesByStop;
+
+        $temporaryPath = self::STORAGE_PATH.'.tmp';
+        Storage::put($temporaryPath, json_encode($data, JSON_UNESCAPED_UNICODE));
+        Storage::move($temporaryPath, self::STORAGE_PATH, true);
 
         return $data;
     }

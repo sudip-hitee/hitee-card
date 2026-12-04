@@ -154,7 +154,7 @@ Route::middleware(['auth'])->group(function () {
         $cardCount = Card::count();
 
         $busesQuery = Bus::fleetBacked();
-        $parkingsQuery = Parking::query();
+        $parkingsQuery = Parking::query()->where('is_hitee_verified', true);
         $servicePartnersQuery = ServicePartner::query();
 
         if ($user->hasRole('merchant')) {
@@ -199,7 +199,7 @@ Route::middleware(['auth'])->group(function () {
 
         $user = auth()->user();
         $busesQuery = Bus::fleetBacked()->whereNotNull('latitude')->whereNotNull('longitude');
-        $parkingsQuery = Parking::query()->whereNotNull('latitude')->whereNotNull('longitude');
+        $parkingsQuery = Parking::query()->where('is_hitee_verified', true)->whereNotNull('latitude')->whereNotNull('longitude');
 
         if ($user->hasRole('merchant')) {
             $busesQuery->where('merchant_id', $user->id);
