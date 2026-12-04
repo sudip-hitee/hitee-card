@@ -24,7 +24,7 @@
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
 
     <link rel="preload" href="{{ asset('assets/fonts/landing/outfit-var.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ asset('assets/vendor/boxicons/boxicons.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/boxicons/css/boxicons.min.css') }}">
 
     <script type="application/ld+json">
     {
