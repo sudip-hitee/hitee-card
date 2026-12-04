@@ -3,22 +3,22 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hitee - Nepal's Live Transit Network and Smart Travel Card</title>
-    <meta name="description" content="See every bus moving live, plan journeys stop by stop with exact fares, and ride cashless with one card. Covering Kathmandu, Bhaktapur, Lalitpur, Sunsari, Morang and Jhapa.">
+    <title>Hitee - Automated Fare Collection &amp; Mobility Infrastructure for Nepal</title>
+    <meta name="description" content="Secure, connected fare collection infrastructure for Nepal's public transport. Live transit map, NFC tap-to-ride, operator dashboards and data-driven mobility.">
     <link rel="canonical" href="{{ url('/') }}">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#fafaf9">
 
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Hitee">
-    <meta property="og:title" content="Hitee - Nepal's Live Transit Network">
-    <meta property="og:description" content="Live bus positions, stop-by-stop journey planning with exact fares, and cashless tap-to-ride across Nepal.">
+    <meta property="og:title" content="Hitee - Automated Fare Collection &amp; Mobility Infrastructure for Nepal">
+    <meta property="og:description" content="Secure, connected fare collection infrastructure with a live public transit map anyone can use.">
     <meta property="og:url" content="{{ url('/') }}">
-    <meta property="og:image" content="{{ asset('assets/img/landing/map-live.webp') }}">
+    <meta property="og:image" content="{{ asset('assets/img/landing/card-entry.webp') }}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Hitee - Nepal's Live Transit Network">
-    <meta name="twitter:description" content="Live bus positions, journey planning with exact fares, and cashless tap-to-ride.">
-    <meta name="twitter:image" content="{{ asset('assets/img/landing/map-live.webp') }}">
+    <meta name="twitter:title" content="Hitee - Mobility Infrastructure for Nepal">
+    <meta name="twitter:description" content="Automated fare collection, live transit data and cashless travel across Nepal.">
+    <meta name="twitter:image" content="{{ asset('assets/img/landing/card-entry.webp') }}">
 
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
@@ -33,7 +33,7 @@
         "name": "Hitee",
         "url": "{{ url('/') }}",
         "logo": "{{ asset('assets/img/hitee/logo_big.png') }}",
-        "description": "Nepal's live transit network and smart travel card platform."
+        "description": "Automated fare collection and mobility infrastructure for Nepal's public transportation."
     }
     </script>
     <script type="application/ld+json">
@@ -49,11 +49,11 @@
         "@@context": "https://schema.org",
         "@@type": "FAQPage",
         "mainEntity": [
-            {"@@type": "Question", "name": "What is Hitee?", "acceptedAnswer": {"@@type": "Answer", "text": "Hitee is Nepal's live transit network. You can watch buses move in real time, plan journeys stop by stop with exact fares, and pay for rides with one cashless card."}},
-            {"@@type": "Question", "name": "Do I need an account to use the transit map?", "acceptedAnswer": {"@@type": "Answer", "text": "No. The live transit map is free for everyone without an account. You only need a Hitee account to get a travel card, top up, and see your trip history."}},
-            {"@@type": "Question", "name": "How do I get a Hitee card?", "acceptedAnswer": {"@@type": "Answer", "text": "Create a free account, complete a short identity verification, and apply for your card online. Once approved, you can top up and tap to ride."}},
-            {"@@type": "Question", "name": "Which areas does Hitee cover?", "acceptedAnswer": {"@@type": "Answer", "text": "The transit network covers Kathmandu, Bhaktapur and Lalitpur in the valley, plus Sunsari, Morang and Jhapa in eastern Nepal, including Itahari, Dharan, Biratnagar, Birtamode and Damak."}},
-            {"@@type": "Question", "name": "How does live bus tracking work?", "acceptedAnswer": {"@@type": "Answer", "text": "Buses operated by partner fleets carry GPS devices that report their position continuously. The map reads those positions directly, so what you see is where the bus actually is."}}
+            {"@@type": "Question", "name": "What is Hitee?", "acceptedAnswer": {"@@type": "Answer", "text": "Hitee is an automated fare collection and mobility infrastructure platform for Nepal's public transport. It connects passengers, validators, operators and data through one system, and runs a live public transit map anyone can use."}},
+            {"@@type": "Question", "name": "Do I need an account to use the transit map?", "acceptedAnswer": {"@@type": "Answer", "text": "No. The live transit map is free for everyone without an account. A Hitee account is only needed for a travel card, top-ups and trip history."}},
+            {"@@type": "Question", "name": "How does the Hitee card work?", "acceptedAnswer": {"@@type": "Answer", "text": "Passengers tap the card on a validator when boarding. The correct fare is processed securely and recorded, with no cash and no change needed. QR and EMV open-loop payments are in development."}},
+            {"@@type": "Question", "name": "Which areas does the network cover?", "acceptedAnswer": {"@@type": "Answer", "text": "The transit network map covers Kathmandu, Bhaktapur and Lalitpur in the valley, plus Sunsari, Morang and Jhapa in eastern Nepal, including Itahari, Dharan, Biratnagar, Birtamode and Damak."}},
+            {"@@type": "Question", "name": "How can a transport operator join the pilot?", "acceptedAnswer": {"@@type": "Answer", "text": "Hitee is preparing a controlled pilot with selected transport operators across Kathmandu and Jhapa, planned at 20 buses. Operators interested in joining can reach the team through the partner page."}}
         ]
     }
     </script>
@@ -68,7 +68,7 @@
         }
 
         :root {
-            --ink: #1d1e1e;
+            --ink: #171717;
             --ink-soft: #44474a;
             --ink-mute: #6b6f73;
             --paper: #fafaf9;
@@ -111,15 +111,14 @@
         a { color: inherit; text-decoration: none; }
         .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 
-        /* ---------- reveal motion (IO-driven, transform/opacity only) ---------- */
         .rv { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(0.16,1,0.3,1), transform 0.7s cubic-bezier(0.16,1,0.3,1); }
         .rv.on { opacity: 1; transform: none; }
         @media (prefers-reduced-motion: reduce) {
             .rv { opacity: 1; transform: none; transition: none; }
         }
 
-        /* ---------- nav ---------- */
-        .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 64px; display: flex; align-items: center; transition: background 0.25s, box-shadow 0.25s, border-color 0.25s; border-bottom: 1px solid transparent; }
+        /* nav */
+        .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 64px; display: flex; align-items: center; transition: background 0.25s, border-color 0.25s; border-bottom: 1px solid transparent; }
         .nav.scrolled { background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom-color: var(--line); }
         .nav-in { display: flex; align-items: center; width: 100%; gap: 28px; }
         .nav-logo { height: 30px; width: auto; }
@@ -131,8 +130,8 @@
         .nav-signin:hover { color: var(--ink); }
         @media (max-width: 860px) { .nav-links { display: none; } }
 
-        /* ---------- buttons (shape lock: pill) ---------- */
-        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.15s cubic-bezier(0.16,1,0.3,1), background 0.15s, border-color 0.15s, color 0.15s; white-space: nowrap; }
+        /* buttons: pill lock */
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.15s cubic-bezier(0.16,1,0.3,1), background 0.15s, border-color 0.15s; white-space: nowrap; }
         .btn:active { transform: scale(0.97); }
         .btn-primary { background: var(--crimson); color: #fff; }
         .btn-primary:hover { background: var(--crimson-deep); }
@@ -141,34 +140,27 @@
         .btn-lg { padding: 14px 28px; font-size: 1rem; }
         .btn-sm { padding: 8px 18px; font-size: 0.88rem; }
 
-        /* ---------- hero ---------- */
-        .hero { min-height: 100dvh; display: flex; align-items: center; padding-top: 96px; padding-bottom: 48px; }
-        .hero-grid { display: grid; grid-template-columns: 5fr 6fr; gap: 56px; align-items: center; width: 100%; }
-        .hero h1 { font-size: clamp(2.6rem, 4.6vw, 3.9rem); line-height: 1.04; letter-spacing: -0.03em; font-weight: 750; margin-bottom: 20px; }
-        .hero h1 .accent { color: var(--crimson); }
-        .hero-sub { font-size: 1.12rem; color: var(--ink-mute); max-width: 46ch; margin-bottom: 30px; line-height: 1.6; }
+        /* hero */
+        .hero { position: relative; min-height: 100dvh; display: flex; align-items: center; padding-top: 96px; padding-bottom: 56px; overflow: hidden; }
+        .hero::before { content: ''; position: absolute; top: -20%; right: -10%; width: 60vw; height: 60vw; background: radial-gradient(circle, var(--crimson-wash) 0%, transparent 62%); pointer-events: none; }
+        .hero-grid { position: relative; display: grid; grid-template-columns: 6fr 5fr; gap: 48px; align-items: center; width: 100%; }
+        .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--crimson); margin-bottom: 16px; }
+        .hero h1 { font-size: clamp(2.5rem, 4.4vw, 3.8rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 750; margin-bottom: 20px; }
+        .hero-sub { font-size: 1.1rem; color: var(--ink-mute); max-width: 48ch; margin-bottom: 30px; line-height: 1.6; }
         .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
-
-        .shot { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -24px var(--shadow-tint), 0 8px 24px -12px var(--shadow-tint); background: var(--paper-raise); }
-        .shot-bar { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--paper-tint); border-bottom: 1px solid var(--line); }
-        .shot-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); display: block; }
-        .shot-bar .url { margin-left: 10px; font-size: 0.72rem; color: var(--ink-mute); font-family: ui-monospace, monospace; background: var(--paper-raise); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
-        .shot img { width: 100%; height: auto; aspect-ratio: 1145/932; object-fit: cover; object-position: top left; }
-        .hero-visual { position: relative; margin-right: -24px; }
-        .live-chip { position: absolute; left: -18px; bottom: 26px; display: flex; align-items: center; gap: 9px; background: var(--paper-raise); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; box-shadow: 0 12px 32px -12px var(--shadow-tint); font-size: 0.85rem; font-weight: 600; }
-        .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #1d9e54; flex-shrink: 0; }
+        .hero-visual { position: relative; display: flex; justify-content: center; }
+        .hero-visual img { width: min(100%, 520px); height: auto; filter: drop-shadow(0 32px 48px var(--shadow-tint)); }
         @media (prefers-reduced-motion: no-preference) {
-            .live-dot { animation: pulseDot 1.8s ease-out infinite; }
-            @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(29,158,84,0.45); } 70% { box-shadow: 0 0 0 8px rgba(29,158,84,0); } 100% { box-shadow: 0 0 0 0 rgba(29,158,84,0); } }
+            .hero-visual img { animation: cardFloat 7s ease-in-out infinite; }
+            @keyframes cardFloat { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-14px) rotate(-0.5deg); } }
         }
-        .live-chip .n { font-family: ui-monospace, monospace; color: var(--crimson); font-weight: 700; }
 
-        /* ---------- stats band ---------- */
-        .stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+        /* stats band */
+        .stats { position: relative; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper-raise); }
         .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-        .stat { padding: 30px 24px; text-align: left; }
+        .stat { padding: 30px 24px; }
         .stat + .stat { border-left: 1px solid var(--line); }
-        .stat .num { font-family: ui-monospace, monospace; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+        .stat .num { font-family: ui-monospace, monospace; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
         .stat .num .live-inline { color: var(--crimson); }
         .stat .lbl { font-size: 0.84rem; color: var(--ink-mute); margin-top: 2px; }
         @media (max-width: 720px) {
@@ -178,12 +170,38 @@
             .stat:nth-child(-n+2) { border-top: none; }
         }
 
-        /* ---------- sections ---------- */
         section.block { padding: 96px 0; }
-        .sec-head { max-width: 640px; margin-bottom: 48px; }
-        .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--crimson); margin-bottom: 14px; }
+        .sec-head { max-width: 660px; margin-bottom: 52px; }
         .sec-head h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); letter-spacing: -0.025em; line-height: 1.12; font-weight: 700; margin-bottom: 14px; }
-        .sec-head p { color: var(--ink-mute); font-size: 1.05rem; max-width: 56ch; }
+        .sec-head p { color: var(--ink-mute); font-size: 1.05rem; max-width: 58ch; }
+
+        /* problem grid: asymmetric numbered rows */
+        .problem-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+        .prob { border: 1px solid var(--line); border-radius: 16px; padding: 26px 26px 24px; background: var(--paper-raise); }
+        .prob .no { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--crimson); font-weight: 700; letter-spacing: 0.06em; display: block; margin-bottom: 14px; }
+        .prob h3 { font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 8px; }
+        .prob p { font-size: 0.92rem; color: var(--ink-mute); }
+        .prob:nth-child(1) { grid-column: span 3; }
+        .prob:nth-child(2) { grid-column: span 3; }
+        .prob:nth-child(3) { grid-column: span 2; }
+        .prob:nth-child(4) { grid-column: span 2; }
+        .prob:nth-child(5) { grid-column: span 2; }
+        @media (max-width: 860px) {
+            .prob:nth-child(n) { grid-column: span 6; }
+        }
+
+        /* approach: wide-left + stacked-right, not cards */
+        .approach-grid { display: grid; grid-template-columns: 5fr 6fr; gap: 56px; }
+        .approach-lead { border-radius: 16px; background: var(--crimson); color: #fff; padding: 40px 36px; display: flex; flex-direction: column; justify-content: flex-end; min-height: 380px; }
+        .approach-lead h3 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+        .approach-lead p { opacity: 0.88; font-size: 1rem; max-width: 40ch; }
+        .approach-lead .no { font-family: ui-monospace, monospace; font-size: 3.2rem; font-weight: 700; opacity: 0.35; line-height: 1; margin-bottom: auto; }
+        .approach-stack { display: grid; gap: 16px; align-content: start; }
+        .approach-item { border: 1px solid var(--line); border-radius: 16px; background: var(--paper-raise); padding: 28px 30px; display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
+        .approach-item .no { font-family: ui-monospace, monospace; font-size: 1.6rem; font-weight: 700; color: var(--crimson); line-height: 1.1; }
+        .approach-item h3 { font-size: 1.12rem; font-weight: 700; margin-bottom: 6px; }
+        .approach-item p { font-size: 0.94rem; color: var(--ink-mute); }
+        @media (max-width: 860px) { .approach-grid { grid-template-columns: 1fr; } .approach-lead { min-height: 260px; } }
 
         /* live embed */
         .embed-shell { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 60px -28px var(--shadow-tint); }
@@ -192,65 +210,53 @@
         .embed-open:hover { transform: translateY(-1px); }
         .embed-open i { color: var(--crimson); }
 
-        /* split */
-        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-        .split.rev > .split-copy { order: 2; }
-        .split-copy h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); letter-spacing: -0.025em; line-height: 1.12; font-weight: 700; margin-bottom: 16px; }
-        .split-copy > p { color: var(--ink-mute); font-size: 1.05rem; margin-bottom: 24px; max-width: 52ch; }
-        .ticks { list-style: none; display: grid; gap: 14px; margin-bottom: 30px; }
-        .ticks li { display: flex; gap: 12px; align-items: flex-start; font-size: 0.98rem; color: var(--ink-soft); }
-        .ticks i { color: var(--crimson); font-size: 1.25rem; line-height: 1.4; flex-shrink: 0; }
-        .ticks strong { color: var(--ink); font-weight: 650; }
-        .split .shot img { aspect-ratio: auto; }
-
-        /* bento */
-        .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(150px, auto); gap: 16px; }
-        .cell { border-radius: 16px; padding: 28px; position: relative; overflow: hidden; border: 1px solid var(--line); background: var(--paper-raise); }
-        .cell h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 8px; }
-        .cell p { font-size: 0.94rem; color: var(--ink-mute); max-width: 40ch; }
-        .cell-app { grid-column: span 3; grid-row: span 2; background: var(--ink); border-color: var(--ink); padding: 0; display: flex; flex-direction: column; }
-        .cell-app .cap { padding: 26px 28px 10px; }
-        .cell-app h3 { color: var(--paper); }
-        .cell-app p { color: color-mix(in srgb, var(--paper) 62%, transparent); }
-        .cell-app img { margin-top: auto; width: 100%; object-fit: cover; object-position: top; max-height: 340px; border-top: 1px solid color-mix(in srgb, var(--paper) 14%, transparent); }
-        .cell-tap { grid-column: span 3; background: var(--crimson); border-color: var(--crimson); }
-        .cell-tap h3, .cell-tap p { color: #fff; }
-        .cell-tap p { opacity: 0.85; }
-        .cell-sm { grid-column: span 2; }
-        .cell-wide { grid-column: span 2; background: var(--crimson-wash); border-color: color-mix(in srgb, var(--crimson) 16%, transparent); }
-        .cell i.bi { font-size: 1.6rem; color: var(--crimson); display: block; margin-bottom: 14px; }
-        .cell-tap i.bi { color: #fff; }
-        @media (max-width: 860px) {
-            .bento { grid-template-columns: 1fr; }
-            .cell, .cell-app, .cell-tap, .cell-sm, .cell-wide { grid-column: span 1; grid-row: auto; }
+        /* capability clusters */
+        .cap-cluster { margin-bottom: 36px; }
+        .cap-cluster-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+        .cap-cluster-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+        .cap-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 4px; border-bottom: 1px solid var(--line); }
+        .cap-row:last-child { border-bottom: none; }
+        .cap-name { font-size: 1rem; font-weight: 550; }
+        .cap-status { font-size: 0.78rem; font-weight: 650; border-radius: 999px; padding: 4px 14px; white-space: nowrap; }
+        .cap-tested { background: #e8f5e9; color: #2e7d32; }
+        .cap-dev { background: var(--crimson-wash); color: var(--crimson); }
+        .cap-plan { background: var(--paper-tint); color: var(--ink-mute); }
+        @media (prefers-color-scheme: dark) {
+            .cap-tested { background: #16301c; color: #6fd68b; }
         }
 
-        /* process strip */
-        .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--line); }
-        .step { padding: 36px 28px 8px; position: relative; }
+        /* ecosystem chain */
+        .chain { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+        .chain-node { flex: 1 0 150px; border: 1px solid var(--line); background: var(--paper-raise); border-radius: 14px; padding: 20px 18px; position: relative; margin-right: 34px; }
+        .chain-node:last-child { margin-right: 0; }
+        .chain-node::after { content: ''; position: absolute; right: -24px; top: 50%; width: 16px; height: 2px; background: var(--crimson); transform: translateY(-50%); }
+        .chain-node:last-child::after { display: none; }
+        .chain-node i { font-size: 1.4rem; color: var(--crimson); display: block; margin-bottom: 10px; }
+        .chain-node h4 { font-size: 0.92rem; font-weight: 650; margin-bottom: 4px; }
+        .chain-node p { font-size: 0.78rem; color: var(--ink-mute); line-height: 1.45; }
+
+        /* pilot */
+        .pilot-band { border-radius: 16px; background: var(--paper-raise); border: 1px solid var(--line); padding: 44px; display: grid; grid-template-columns: 2fr 3fr; gap: 44px; align-items: center; }
+        .pilot-band h2 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); letter-spacing: -0.02em; font-weight: 700; margin-bottom: 12px; }
+        .pilot-band p { color: var(--ink-mute); margin-bottom: 24px; font-size: 1rem; }
+        .pilot-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+        .pilot-num { padding: 8px 20px; }
+        .pilot-num + .pilot-num { border-left: 1px solid var(--line); }
+        .pilot-num .n { font-family: ui-monospace, monospace; font-size: 2.2rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.02em; }
+        .pilot-num .l { font-size: 0.84rem; color: var(--ink-mute); margin-top: 2px; line-height: 1.4; }
+        @media (max-width: 860px) { .pilot-band { grid-template-columns: 1fr; padding: 30px 24px; } .pilot-nums { grid-template-columns: 1fr; } .pilot-num + .pilot-num { border-left: none; border-top: 1px solid var(--line); } }
+
+        /* passenger steps */
+        .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+        .step { padding: 32px 28px 8px; }
         .step + .step { border-left: 1px solid var(--line); }
-        .step .no { font-family: ui-monospace, monospace; font-size: 2.6rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.03em; line-height: 1; display: block; margin-bottom: 16px; }
-        .step h3 { font-size: 1.12rem; font-weight: 700; margin-bottom: 8px; }
+        .step .no { font-family: ui-monospace, monospace; font-size: 2.4rem; font-weight: 700; color: var(--crimson); letter-spacing: -0.03em; line-height: 1; display: block; margin-bottom: 14px; }
+        .step h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
         .step p { font-size: 0.94rem; color: var(--ink-mute); }
         @media (max-width: 720px) {
             .steps { grid-template-columns: 1fr; }
             .step + .step { border-left: none; border-top: 1px solid var(--line); }
         }
-
-        /* coverage */
-        .cover-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-        .pill { border: 1px solid var(--line); border-radius: 999px; padding: 9px 20px; font-size: 0.92rem; font-weight: 550; color: var(--ink-soft); background: var(--paper-raise); transition: border-color 0.15s, color 0.15s; }
-        .pill:hover { border-color: var(--crimson); color: var(--crimson); }
-        .pill strong { color: var(--ink); font-weight: 650; }
-
-        /* operators band */
-        .ops { border-radius: 16px; border: 1px solid var(--line); background: var(--paper-raise); padding: 48px; display: grid; grid-template-columns: 3fr 2fr; gap: 40px; align-items: center; }
-        .ops h2 { font-size: clamp(1.6rem, 2.6vw, 2.1rem); letter-spacing: -0.02em; font-weight: 700; margin-bottom: 12px; }
-        .ops p { color: var(--ink-mute); max-width: 52ch; margin-bottom: 24px; }
-        .ops-side { border-left: 1px solid var(--line); padding-left: 40px; display: grid; gap: 18px; }
-        .ops-point { display: flex; gap: 12px; align-items: flex-start; font-size: 0.95rem; color: var(--ink-soft); }
-        .ops-point i { color: var(--crimson); font-size: 1.2rem; flex-shrink: 0; line-height: 1.5; }
-        @media (max-width: 860px) { .ops { grid-template-columns: 1fr; padding: 32px 24px; } .ops-side { border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 28px; } }
 
         /* faq */
         .faq-item { border-bottom: 1px solid var(--line); }
@@ -261,33 +267,32 @@
         .faq-a { max-height: 0; overflow: hidden; transition: max-height 0.35s cubic-bezier(0.16,1,0.3,1); }
         .faq-a p { padding: 0 4px 22px; color: var(--ink-mute); font-size: 0.97rem; max-width: 68ch; }
 
-        /* final cta - the one deliberate color block */
-        .final { background: var(--crimson); color: #fff; text-align: center; padding: 96px 24px; }
-        .final h2 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.025em; font-weight: 750; margin-bottom: 14px; }
-        .final p { opacity: 0.88; font-size: 1.08rem; margin-bottom: 32px; }
+        /* final cta: the one deliberate color block */
+        .final { background: var(--crimson); color: #fff; padding: 96px 24px; text-align: center; }
+        .final h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); letter-spacing: -0.025em; font-weight: 750; margin-bottom: 14px; max-width: 700px; margin-left: auto; margin-right: auto; }
+        .final p { opacity: 0.88; font-size: 1.06rem; margin-bottom: 32px; }
+        .final .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
         .final .btn-light { background: #fff; color: var(--crimson-deep); }
         .final .btn-light:hover { background: #f6e8e9; }
+        .final .btn-outline-w { border-color: rgba(255,255,255,0.55); color: #fff; }
+        .final .btn-outline-w:hover { border-color: #fff; }
 
         /* footer */
         footer { border-top: 1px solid var(--line); padding: 56px 0 32px; }
         .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 44px; }
         .foot-logo { height: 28px; margin-bottom: 14px; }
-        .foot-tag { font-size: 0.92rem; color: var(--ink-mute); max-width: 30ch; }
+        .foot-tag { font-size: 0.92rem; color: var(--ink-mute); max-width: 32ch; }
         .foot-col h4 { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); margin-bottom: 14px; }
         .foot-col a { display: block; font-size: 0.94rem; color: var(--ink-soft); padding: 5px 0; transition: color 0.15s; }
         .foot-col a:hover { color: var(--crimson); }
         .foot-base { border-top: 1px solid var(--line); padding-top: 24px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 0.82rem; color: var(--ink-mute); }
         @media (max-width: 860px) { .foot-grid { grid-template-columns: 1fr 1fr; } }
 
-        /* responsive hero */
         @media (max-width: 900px) {
-            .hero { padding-top: 110px; min-height: 0; }
-            .hero-grid { grid-template-columns: 1fr; gap: 40px; }
-            .hero-visual { margin-right: 0; }
-            .live-chip { left: 12px; }
+            .hero { padding-top: 108px; min-height: 0; }
+            .hero-grid { grid-template-columns: 1fr; gap: 44px; }
+            .hero-visual img { width: min(100%, 420px); }
             section.block { padding: 64px 0; }
-            .split { grid-template-columns: 1fr; gap: 36px; }
-            .split.rev > .split-copy { order: 0; }
             .embed-shell iframe { height: 420px; }
         }
     </style>
@@ -304,8 +309,8 @@
         </a>
         <div class="nav-links">
             <a href="{{ route('explore') }}">Live map</a>
-            <a href="#card">The card</a>
-            <a href="#coverage">Coverage</a>
+            <a href="#network">The network</a>
+            <a href="#pilot">Pilot</a>
             <a href="#faq">FAQ</a>
         </div>
         <div class="nav-end">
@@ -318,19 +323,16 @@
 <header class="hero">
     <div class="wrap hero-grid">
         <div>
-            <h1 class="rv">Every route.<br>Every bus. <span class="accent">One card.</span></h1>
-            <p class="hero-sub rv" style="transition-delay: 0.08s">Live bus positions, stop-by-stop journey planning with exact fares, and cashless tap-to-ride across Nepal.</p>
-            <div class="hero-ctas rv" style="transition-delay: 0.16s">
+            <div class="eyebrow rv">Hitee Mobility</div>
+            <h1 class="rv" style="transition-delay: 0.06s">Automated fare collection &amp; mobility infrastructure for Nepal.</h1>
+            <p class="hero-sub rv" style="transition-delay: 0.12s">Secure, connected fare collection helping operators move from cash to reliable digital payments, with a live transit map for everyone.</p>
+            <div class="hero-ctas rv" style="transition-delay: 0.18s">
                 <a href="{{ route('explore') }}" class="btn btn-primary btn-lg">Explore the live map</a>
-                <a href="{{ route('register') }}" class="btn btn-ghost btn-lg">Get your card</a>
+                <a href="https://hitee.ai/en/hitee-card" class="btn btn-ghost btn-lg">Partner with us</a>
             </div>
         </div>
-        <div class="hero-visual rv" style="transition-delay: 0.12s">
-            <div class="shot">
-                <div class="shot-bar"><i></i><i></i><i></i><span class="url">hitee.ai/explore</span></div>
-                <img src="{{ asset('assets/img/landing/map-live.webp') }}" alt="Live transit map of Kathmandu with a bus route drawn along real roads" width="1145" height="932" fetchpriority="high" decoding="async">
-            </div>
-            <div class="live-chip"><span class="live-dot"></span><span class="n" id="heroBusCount">{{ $stats['buses_online'] }}</span>&nbsp;buses moving now</div>
+        <div class="hero-visual rv" style="transition-delay: 0.14s">
+            <img src="{{ asset('assets/img/landing/card-hero.webp') }}" alt="The Hitee card: a deep red contactless travel card with NFC symbol, supported transport services and QR code" width="575" height="434" fetchpriority="high" decoding="async">
         </div>
     </div>
 </header>
@@ -344,11 +346,79 @@
     </div>
 </div>
 
-<section class="block">
+<section class="block" id="network">
     <div class="wrap">
         <div class="sec-head rv">
-            <h2>This is live right now</h2>
-            <p>Not a rendering, not a mockup. The actual network map, embedded here. Pan it, zoom it, pick a route.</p>
+            <h2>Nepal's public transport is stuck on cash and paper</h2>
+            <p>The problems are structural, and every operator feels them daily.</p>
+        </div>
+        <div class="problem-grid">
+            <div class="prob rv">
+                <span class="no">01 / No route data</span>
+                <h3>Fragmented bus operators</h3>
+                <p>Many small operators run overlapping routes with no shared data or common standard.</p>
+            </div>
+            <div class="prob rv" style="transition-delay: 0.06s">
+                <span class="no">02 / Revenue leakage</span>
+                <h3>Cash-heavy fare collection</h3>
+                <p>Cash handling creates revenue leakage and limited financial visibility, slows boarding, and makes exact change a daily friction for passengers.</p>
+            </div>
+            <div class="prob rv" style="transition-delay: 0.1s">
+                <span class="no">03 / No ridership data</span>
+                <h3>No reliable passenger data</h3>
+                <p>Operators and planners cannot see ridership, demand or vehicle utilisation in real time.</p>
+            </div>
+            <div class="prob rv" style="transition-delay: 0.14s">
+                <span class="no">04 / High hardware cost</span>
+                <h3>Digital payments are hard to adopt</h3>
+                <p>High upfront validator costs and low trust in new technology slow adoption.</p>
+            </div>
+            <div class="prob rv" style="transition-delay: 0.18s">
+                <span class="no">05 / No dashboards</span>
+                <h3>Limited operational visibility</h3>
+                <p>Operators struggle to track revenue, vehicles and performance without a digital layer.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="block" style="padding-top: 24px">
+    <div class="wrap">
+        <div class="sec-head rv">
+            <h2>One infrastructure. Multiple ways to pay.</h2>
+            <p>The Hitee ecosystem connects passengers, validators, operators and data through one platform.</p>
+        </div>
+        <div class="approach-grid">
+            <div class="approach-lead rv">
+                <span class="no">01</span>
+                <h3>Multiple ways to pay</h3>
+                <p>NFC, Hitee Card, QR and a roadmap to EMV open-loop. Passengers choose what works for them while operators settle to one platform.</p>
+            </div>
+            <div class="approach-stack">
+                <div class="approach-item rv" style="transition-delay: 0.08s">
+                    <span class="no">02</span>
+                    <div>
+                        <h3>Validator &amp; platform</h3>
+                        <p>Hitee validator devices, the mobility platform, transaction processing, settlement and reconciliation, built for high-frequency public transport.</p>
+                    </div>
+                </div>
+                <div class="approach-item rv" style="transition-delay: 0.14s">
+                    <span class="no">03</span>
+                    <div>
+                        <h3>Mobility intelligence</h3>
+                        <p>Appropriately aggregated and anonymised data that helps operators and public stakeholders understand demand, utilisation and service gaps.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="block" style="padding-top: 24px">
+    <div class="wrap">
+        <div class="sec-head rv">
+            <h2>The network is already live</h2>
+            <p>Not a rendering and not a promise. Every route, every stop and the buses moving right now, open to everyone without an account.</p>
         </div>
         <div class="embed-shell rv">
             <iframe src="{{ route('explore', ['embed' => 1]) }}" title="Live Hitee transit network map" loading="lazy"></iframe>
@@ -358,60 +428,63 @@
 </section>
 
 <section class="block" style="padding-top: 24px">
-    <div class="wrap split">
-        <div class="split-copy rv">
-            <h2>Know the trip before you leave home</h2>
-            <p>Search any stop or landmark. Hitee tells you which stop to walk to, exactly how long the walk takes along real streets, what to board, and what it costs.</p>
-            <ul class="ticks">
-                <li><i class="bx bx-walk"></i><span><strong>Real walking guidance.</strong> Distances follow actual footpaths and streets, not straight-line guesses.</span></li>
-                <li><i class="bx bx-money"></i><span><strong>Exact fares up front.</strong> The fare is shown before you board, not negotiated after.</span></li>
-                <li><i class="bx bx-map-pin"></i><span><strong>Landmarks, not just stops.</strong> Search Ratna Park, Bhaktapur Durbar Square or any campus and chowk.</span></li>
-            </ul>
-            <a href="{{ route('explore') }}" class="btn btn-ghost">Try it on the map</a>
+    <div class="wrap" style="max-width: 860px">
+        <div class="sec-head rv">
+            <h2>Where each capability stands today</h2>
+            <p>Every component is at a different stage. We only claim what has been tested, developed or is in active development.</p>
         </div>
-        <div class="rv" style="transition-delay: 0.1s">
-            <div class="shot">
-                <div class="shot-bar"><i></i><i></i><i></i><span class="url">hitee.ai/explore</span></div>
-                <img src="{{ asset('assets/img/landing/map-detail.webp') }}" alt="Route detail with stop-by-stop timeline and the path drawn along real roads" width="1218" height="834" loading="lazy" decoding="async">
+        <div class="rv">
+            <div class="cap-cluster">
+                <div class="cap-cluster-label">Tested today</div>
+                <div class="cap-row"><span class="cap-name">Hitee closed-loop card</span><span class="cap-status cap-tested">Tested</span></div>
+                <div class="cap-row"><span class="cap-name">NFC tap</span><span class="cap-status cap-tested">Tested</span></div>
+                <div class="cap-row"><span class="cap-name">Card initialization</span><span class="cap-status cap-tested">Developed / tested</span></div>
+                <div class="cap-row"><span class="cap-name">Validator integration</span><span class="cap-status cap-tested">Hardware validated</span></div>
+            </div>
+            <div class="cap-cluster">
+                <div class="cap-cluster-label">In active development</div>
+                <div class="cap-row"><span class="cap-name">QR code payment</span><span class="cap-status cap-dev">In development</span></div>
+                <div class="cap-row"><span class="cap-name">EMV / open-loop bank cards</span><span class="cap-status cap-dev">In development</span></div>
+            </div>
+            <div class="cap-cluster">
+                <div class="cap-cluster-label">Roadmap</div>
+                <div class="cap-row"><span class="cap-name">EMV L3 certification</span><span class="cap-status cap-plan">Planned</span></div>
+                <div class="cap-row"><span class="cap-name">Mobile wallets &amp; partner payments</span><span class="cap-status cap-plan">Future</span></div>
+                <div class="cap-row"><span class="cap-name">ISO 27001 &amp; ISO 9001</span><span class="cap-status cap-plan">Roadmap</span></div>
             </div>
         </div>
     </div>
 </section>
 
-<section class="block" id="card" style="padding-top: 24px">
+<section class="block" style="padding-top: 24px">
     <div class="wrap">
         <div class="sec-head rv">
-            <div class="eyebrow">The Hitee card</div>
-            <h2>One card for every ride</h2>
-            <p>Cash is slow, change is a fight, and paper tickets vanish. The Hitee card ends all three.</p>
+            <h2>How the ecosystem connects</h2>
         </div>
-        <div class="bento">
-            <div class="cell cell-app rv">
-                <div class="cap">
-                    <h3>Your wallet lives on your phone</h3>
-                    <p>Balance, trips and top-ups in the Hitee app. Scan, ride, done.</p>
-                </div>
-                <img src="{{ asset('assets/img/landing/mobile-app.webp') }}" alt="Hitee mobile app screens showing profile, settings and identity verification" width="640" height="591" loading="lazy" decoding="async">
+        <div class="chain rv">
+            <div class="chain-node"><i class="bx bx-user"></i><h4>Passenger</h4><p>Taps or scans to board</p></div>
+            <div class="chain-node"><i class="bx bx-rfid"></i><h4>Card, NFC or QR</h4><p>Multiple ways to pay, one platform</p></div>
+            <div class="chain-node"><i class="bx bx-scan"></i><h4>Hitee validator</h4><p>On-bus fare validation and entry control</p></div>
+            <div class="chain-node"><i class="bx bx-lock-alt"></i><h4>Secure layer</h4><p>Encrypted fare processing end to end</p></div>
+            <div class="chain-node"><i class="bx bx-server"></i><h4>Mobility platform</h4><p>Processing, settlement and reconciliation</p></div>
+            <div class="chain-node"><i class="bx bx-line-chart"></i><h4>Operator dashboard</h4><p>Real-time revenue, ridership and routes</p></div>
+        </div>
+    </div>
+</section>
+
+<section class="block" id="pilot" style="padding-top: 24px">
+    <div class="wrap">
+        <div class="pilot-band rv">
+            <div>
+                <div class="eyebrow">Pilot phase</div>
+                <h2>From validated prototype to real-world pilot</h2>
+                <p>A controlled pilot with selected transport operators across Kathmandu and Jhapa, validating reliability, payment workflows and passenger adoption under real conditions.</p>
+                <a href="https://hitee.ai/en/hitee-card" class="btn btn-primary">Discuss a pilot</a>
             </div>
-            <div class="cell cell-tap rv" style="transition-delay: 0.06s">
-                <i class="bi bx bx-rfid"></i>
-                <h3>Tap to ride</h3>
-                <p>Board, tap, sit down. No cash, no change, no negotiation at the door.</p>
-            </div>
-            <div class="cell cell-sm rv" style="transition-delay: 0.1s">
-                <i class="bi bx bx-receipt"></i>
-                <h3>Every trip on record</h3>
-                <p>Each tap is logged with route and fare. Your travel history is yours.</p>
-            </div>
-            <div class="cell cell-sm rv" style="transition-delay: 0.14s">
-                <i class="bi bx bx-shield-quarter"></i>
-                <h3>Secure by design</h3>
-                <p>Identity-verified wallet with encrypted connections end to end.</p>
-            </div>
-            <div class="cell cell-wide rv" style="transition-delay: 0.18s">
-                <i class="bi bx bx-wallet"></i>
-                <h3>Top up in seconds</h3>
-                <p>Reload your balance online and the card is ready before your next ride.</p>
+            <div class="pilot-nums">
+                <div class="pilot-num"><span class="n">20</span><div class="l">pilot buses planned across Kathmandu and Jhapa</div></div>
+                <div class="pilot-num"><span class="n">3</span><div class="l">corridors: Sankhu, Jhapa, Nepal Yatayat mixed routes</div></div>
+                <div class="pilot-num"><span class="n">5,000</span><div class="l">potential daily passenger journeys, where operator data supports it</div></div>
             </div>
         </div>
     </div>
@@ -420,49 +493,13 @@
 <section class="block" style="padding-top: 16px">
     <div class="wrap">
         <div class="sec-head rv">
-            <h2>Riding with Hitee</h2>
+            <h2>For passengers</h2>
+            <p>A simple journey for everyday commuters.</p>
         </div>
         <div class="steps">
             <div class="step rv"><span class="no">01</span><h3>Get your card</h3><p>Create an account, verify your identity, and apply online in minutes.</p></div>
-            <div class="step rv" style="transition-delay: 0.08s"><span class="no">02</span><h3>Top up</h3><p>Add balance from your phone whenever you need it.</p></div>
-            <div class="step rv" style="transition-delay: 0.16s"><span class="no">03</span><h3>Tap to ride</h3><p>Board any Hitee bus and tap. The correct fare is deducted automatically.</p></div>
-        </div>
-    </div>
-</section>
-
-<section class="block" id="coverage">
-    <div class="wrap">
-        <div class="sec-head rv">
-            <h2>Where the network reaches</h2>
-            <p>Route and stop data across the Kathmandu valley and the eastern corridor, growing with every operator that joins.</p>
-        </div>
-        <div class="cover-pills rv">
-            <span class="pill"><strong>Kathmandu</strong></span>
-            <span class="pill"><strong>Lalitpur</strong></span>
-            <span class="pill"><strong>Bhaktapur</strong></span>
-            <span class="pill">Itahari</span>
-            <span class="pill">Dharan</span>
-            <span class="pill">Biratnagar</span>
-            <span class="pill">Birtamode</span>
-            <span class="pill">Damak</span>
-            <span class="pill">Dhulikhel</span>
-            <span class="pill">Banepa</span>
-        </div>
-
-        <div style="height: 56px"></div>
-
-        <div class="ops rv">
-            <div>
-                <div class="eyebrow">For operators</div>
-                <h2>Run a fleet? Put your buses on the map.</h2>
-                <p>Hitee Fleet gives your vehicles GPS tracking, digital fare collection, and a place in the network commuters already use to plan their day.</p>
-                <a href="{{ route('register') }}" class="btn btn-primary">Partner with us</a>
-            </div>
-            <div class="ops-side">
-                <div class="ops-point"><i class="bx bx-current-location"></i><span><strong>Live vehicle tracking</strong> across your whole fleet, not one bus at a time.</span></div>
-                <div class="ops-point"><i class="bx bx-card"></i><span><strong>Digital fare collection</strong> with every rupee accounted for.</span></div>
-                <div class="ops-point"><i class="bx bx-line-chart"></i><span><strong>Ridership insight</strong> so routes match real demand.</span></div>
-            </div>
+            <div class="step rv" style="transition-delay: 0.08s"><span class="no">02</span><h3>Tap or scan</h3><p>Board and tap the validator. No cash, no change, no negotiation.</p></div>
+            <div class="step rv" style="transition-delay: 0.16s"><span class="no">03</span><h3>Travel</h3><p>The correct fare is processed securely and every trip is recorded in your account.</p></div>
         </div>
     </div>
 </section>
@@ -475,32 +512,35 @@
         <div class="rv">
             <div class="faq-item">
                 <button class="faq-q">What is Hitee?<i class="bx bx-plus"></i></button>
-                <div class="faq-a"><p>Hitee is Nepal's live transit network. You can watch buses move in real time, plan journeys stop by stop with exact fares, and pay for rides with one cashless card.</p></div>
+                <div class="faq-a"><p>Hitee is an automated fare collection and mobility infrastructure platform for Nepal's public transport. It connects passengers, validators, operators and data through one system, and runs a live public transit map anyone can use.</p></div>
             </div>
             <div class="faq-item">
                 <button class="faq-q">Do I need an account to use the transit map?<i class="bx bx-plus"></i></button>
-                <div class="faq-a"><p>No. The live transit map is free for everyone without an account. You only need a Hitee account to get a travel card, top up, and see your trip history.</p></div>
+                <div class="faq-a"><p>No. The live transit map is free for everyone without an account. A Hitee account is only needed for a travel card, top-ups and trip history.</p></div>
             </div>
             <div class="faq-item">
-                <button class="faq-q">How do I get a Hitee card?<i class="bx bx-plus"></i></button>
-                <div class="faq-a"><p>Create a free account, complete a short identity verification, and apply for your card online. Once approved, you can top up and tap to ride.</p></div>
+                <button class="faq-q">How does the Hitee card work?<i class="bx bx-plus"></i></button>
+                <div class="faq-a"><p>Passengers tap the card on a validator when boarding. The correct fare is processed securely and recorded, with no cash and no change needed. QR and EMV open-loop payments are in development.</p></div>
             </div>
             <div class="faq-item">
-                <button class="faq-q">Which areas does Hitee cover?<i class="bx bx-plus"></i></button>
-                <div class="faq-a"><p>The transit network covers Kathmandu, Bhaktapur and Lalitpur in the valley, plus Sunsari, Morang and Jhapa in eastern Nepal, including Itahari, Dharan, Biratnagar, Birtamode and Damak.</p></div>
+                <button class="faq-q">Which areas does the network cover?<i class="bx bx-plus"></i></button>
+                <div class="faq-a"><p>The transit network map covers Kathmandu, Bhaktapur and Lalitpur in the valley, plus Sunsari, Morang and Jhapa in eastern Nepal, including Itahari, Dharan, Biratnagar, Birtamode and Damak.</p></div>
             </div>
             <div class="faq-item">
-                <button class="faq-q">How does live bus tracking work?<i class="bx bx-plus"></i></button>
-                <div class="faq-a"><p>Buses operated by partner fleets carry GPS devices that report their position continuously. The map reads those positions directly, so what you see is where the bus actually is.</p></div>
+                <button class="faq-q">How can a transport operator join the pilot?<i class="bx bx-plus"></i></button>
+                <div class="faq-a"><p>Hitee is preparing a controlled pilot with selected transport operators across Kathmandu and Jhapa, planned at 20 buses. Operators interested in joining can reach the team through the partner page.</p></div>
             </div>
         </div>
     </div>
 </section>
 
 <section class="final">
-    <h2 class="rv">Stop waiting for change.<br>Start tapping.</h2>
-    <p class="rv" style="transition-delay: 0.06s">Free account, one card, every ride.</p>
-    <a href="{{ route('register') }}" class="btn btn-light btn-lg rv" style="transition-delay: 0.12s">Get your card</a>
+    <h2 class="rv">AFC and mobility infrastructure, built for Nepal's public transportation.</h2>
+    <p class="rv" style="transition-delay: 0.06s">This is not a startup experiment. Tested hardware, tested software, real buses.</p>
+    <div class="cta-row rv" style="transition-delay: 0.12s">
+        <a href="https://hitee.ai/en/hitee-card" class="btn btn-light btn-lg">Partner with us</a>
+        <a href="{{ route('register') }}" class="btn btn-outline-w btn-lg">Get your card</a>
+    </div>
 </section>
 
 <footer>
@@ -511,24 +551,25 @@
                     <source srcset="{{ asset('assets/img/hitee/logo-nav-white.png') }}" media="(prefers-color-scheme: dark)">
                     <img src="{{ asset('assets/img/hitee/logo-nav.png') }}" alt="Hitee" class="foot-logo">
                 </picture>
-                <p class="foot-tag">Nepal's live transit network and smart travel card.</p>
+                <p class="foot-tag">Automated fare collection and mobility infrastructure for Nepal's public transportation.</p>
             </div>
             <div class="foot-col">
-                <h4>Product</h4>
+                <h4>Platform</h4>
                 <a href="{{ route('explore') }}">Live map</a>
-                <a href="#card">The card</a>
+                <a href="#pilot">Pilot</a>
                 <a href="{{ route('register') }}">Get your card</a>
             </div>
             <div class="foot-col">
-                <h4>Company</h4>
-                <a href="#coverage">Coverage</a>
-                <a href="#faq">FAQ</a>
-                <a href="{{ route('docs.landing') }}">API docs</a>
+                <h4>Products</h4>
+                <a href="https://hitee.ai/en/hitee-card">Hitee Mobility</a>
+                <a href="https://hitee.ai/en">Hitee Fleets</a>
+                <a href="https://hitee.ai/en">Hitee Agrotech</a>
             </div>
             <div class="foot-col">
                 <h4>Account</h4>
                 <a href="{{ route('login') }}">Sign in</a>
                 <a href="{{ route('register') }}">Create account</a>
+                <a href="{{ route('docs.landing') }}">API docs</a>
             </div>
         </div>
         <div class="foot-base">
@@ -542,13 +583,11 @@
 (function () {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    /* nav scrim */
     var nav = document.getElementById('nav');
     var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 12); };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    /* reveal on scroll */
     var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
             if (entry.isIntersecting) {
@@ -559,7 +598,6 @@
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
     document.querySelectorAll('.rv').forEach(function (el) { io.observe(el); });
 
-    /* count-up stats */
     var counters = document.querySelectorAll('[data-count]');
     var cio = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
@@ -580,24 +618,19 @@
     }, { threshold: 0.4 });
     counters.forEach(function (el) { cio.observe(el); });
 
-    /* live bus count refresh */
     var refreshBuses = function () {
         fetch('{{ route('explore.buses') }}', { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
                 if (!data) return;
-                var n = data.buses.length;
-                ['heroBusCount', 'statBusCount'].forEach(function (id) {
-                    var el = document.getElementById(id);
-                    if (el) el.textContent = n;
-                });
+                var el = document.getElementById('statBusCount');
+                if (el) el.textContent = data.buses.length;
             })
             .catch(function () {});
     };
     setInterval(refreshBuses, 30000);
     setTimeout(refreshBuses, 4000);
 
-    /* faq accordion */
     document.querySelectorAll('.faq-q').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var item = btn.parentElement;

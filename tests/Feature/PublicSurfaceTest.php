@@ -18,7 +18,7 @@ class PublicSurfaceTest extends TestCase
     public function test_landing_page_is_public(): void
     {
         $this->get('/')->assertStatus(200)
-            ->assertSee('Every route.', false)
+            ->assertSee('Automated fare collection', false)
             ->assertSee('Explore the live map', false);
     }
 
