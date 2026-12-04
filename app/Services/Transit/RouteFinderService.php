@@ -6,7 +6,7 @@ use SplPriorityQueue;
 
 class RouteFinderService
 {
-    public function __construct(private TransitRouteCache $cache) {}
+    public function __construct(private TransitRouteCache $cache, private WalkingRouter $walkingRouter) {}
 
     /** @return array<int, array<string, mixed>> */
     public function find(int $fromStopId, int $toStopId): array
@@ -33,15 +33,15 @@ class RouteFinderService
         $egress = null;
 
         if ($fromCoordinate !== null) {
-            $nearest = $this->nearestStop($data, $fromCoordinate['latitude'], $fromCoordinate['longitude']);
-            $fromStopId = $nearest['stop']['id'];
-            $access = $this->walkingLeg($fromCoordinate, $nearest['stop'], $nearest['distance_km'], 'access');
+            $resolved = $this->resolveCoordinateStop($data, $fromCoordinate);
+            $fromStopId = $resolved['stop']['id'];
+            $access = $this->walkingLeg($fromCoordinate, $resolved['stop'], $resolved['walking'], 'access');
         }
 
         if ($toCoordinate !== null) {
-            $nearest = $this->nearestStop($data, $toCoordinate['latitude'], $toCoordinate['longitude']);
-            $toStopId = $nearest['stop']['id'];
-            $egress = $this->walkingLeg($toCoordinate, $nearest['stop'], $nearest['distance_km'], 'egress');
+            $resolved = $this->resolveCoordinateStop($data, $toCoordinate);
+            $toStopId = $resolved['stop']['id'];
+            $egress = $this->walkingLeg($toCoordinate, $resolved['stop'], $resolved['walking'], 'egress');
         }
 
         if (! $fromStopId || ! $toStopId || ! isset($data['stops'][$fromStopId], $data['stops'][$toStopId])) {
@@ -211,31 +211,102 @@ class RouteFinderService
         ];
     }
 
-    /** @return array{stop: array<string, mixed>, distance_km: float} */
-    private function nearestStop(array $data, float $latitude, float $longitude): array
+    /**
+     * Resolve a customer coordinate to the stop they should actually use.
+     * Candidates are ranked by crow-fly distance first, then re-ranked by real
+     * walking-network distance when the foot router is available — a stop that
+     * looks closest on the map can be much farther on foot (rivers, divided
+     * roads, dead ends). Metrics fall back to straight-line estimates whenever
+     * precise routing is unavailable so journey planning never breaks.
+     *
+     * @param  array{latitude: float, longitude: float}  $coordinate
+     * @return array{stop: array<string, mixed>, walking: array{distance_km: float, duration_min: float, source: string, geometry: array<int, mixed>}}
+     */
+    private function resolveCoordinateStop(array $data, array $coordinate): array
     {
-        $nearest = null;
-        $nearestDistance = INF;
-        foreach ($data['stops'] as $stop) {
-            $distance = $this->haversine($latitude, $longitude, (float) $stop['latitude'], (float) $stop['longitude']);
-            if ($distance < $nearestDistance) {
-                $nearest = $stop;
-                $nearestDistance = $distance;
+        $nearest = $this->closestStops($data, $coordinate['latitude'], $coordinate['longitude'], 5);
+        $chosen = $nearest[0];
+
+        $table = $this->walkingRouter->walkingTable(
+            $coordinate['latitude'],
+            $coordinate['longitude'],
+            array_column($nearest, 'stop')
+        );
+        if ($table !== null) {
+            $bestIndex = null;
+            $bestDistance = INF;
+            foreach ($table as $index => $entry) {
+                if ($entry !== null && $entry['distance_km'] < $bestDistance) {
+                    $bestDistance = $entry['distance_km'];
+                    $bestIndex = $index;
+                }
+            }
+            if ($bestIndex !== null) {
+                $chosen = $nearest[$bestIndex];
             }
         }
 
-        if ($nearest === null) {
+        $stop = $chosen['stop'];
+        $route = $this->walkingRouter->walkingRoute(
+            $coordinate['latitude'],
+            $coordinate['longitude'],
+            (float) $stop['latitude'],
+            (float) $stop['longitude']
+        );
+
+        if ($route !== null) {
+            $walking = [
+                'distance_km' => $route['distance_km'],
+                'duration_min' => $route['duration_min'],
+                'source' => 'walking_network',
+                'geometry' => $route['geometry'],
+            ];
+        } else {
+            $distance = round($chosen['distance_km'], 2);
+            $walking = [
+                'distance_km' => $distance,
+                'duration_min' => round($distance / 5 * 60, 1), // 5 km/h walking estimate
+                'source' => 'straight_line',
+                'geometry' => [],
+            ];
+        }
+
+        return ['stop' => $stop, 'walking' => $walking];
+    }
+
+    /**
+     * The N closest stops by straight-line distance, ascending.
+     *
+     * @return array<int, array{stop: array<string, mixed>, distance_km: float}>
+     */
+    private function closestStops(array $data, float $latitude, float $longitude, int $limit): array
+    {
+        $ranked = [];
+        foreach ($data['stops'] as $stop) {
+            $ranked[] = [
+                'stop' => $stop,
+                'distance_km' => $this->haversine($latitude, $longitude, (float) $stop['latitude'], (float) $stop['longitude']),
+            ];
+        }
+
+        if ($ranked === []) {
             throw new \InvalidArgumentException('No transit stops are available');
         }
 
-        return ['stop' => $nearest, 'distance_km' => $nearestDistance];
+        usort($ranked, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
+
+        return array_slice($ranked, 0, $limit);
     }
 
-    /** @return array<string, mixed> */
-    private function walkingLeg(array $coordinate, array $stop, float $distance, string $type): array
+    /**
+     * @param  array{distance_km: float, duration_min: float, source: string, geometry: array<int, mixed>}  $walking
+     *
+     * @return array<string, mixed>
+     */
+    private function walkingLeg(array $coordinate, array $stop, array $walking, string $type): array
     {
-        $distance = round($distance, 2);
-        $duration = round($distance / 5 * 60, 1); // 5 km/h walking estimate
+        $distance = $walking['distance_km'];
+        $duration = $walking['duration_min'];
         $instruction = $type === 'access'
             ? "Walk {$distance} km (about {$duration} min) to {$stop['name']}"
             : "Walk {$distance} km (about {$duration} min) from {$stop['name']} to your destination";
@@ -248,7 +319,8 @@ class RouteFinderService
             'instruction' => $instruction,
             'distance_km' => $distance,
             'duration_min' => $duration,
-            'distance_source' => 'straight_line',
+            'distance_source' => $walking['source'],
+            'geometry' => $walking['geometry'],
             'stop' => [
                 'id' => $stop['id'],
                 'name' => $stop['name'],

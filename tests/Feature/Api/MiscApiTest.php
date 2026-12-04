@@ -359,6 +359,123 @@ class MiscApiTest extends TestCase
         $this->assertGreaterThan(1000, $response->json('content.0.access.distance_km'));
     }
 
+    public function test_walking_guidance_uses_foot_network_when_available(): void
+    {
+        config()->set('services.osrm_foot.base_url', 'http://osrm-foot.test');
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Foot Origin', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Foot Destination', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Foot Network Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        Http::fake([
+            '*/table/v1/foot/*' => Http::response([
+                'code' => 'Ok',
+                'distances' => [[120.0, 130.0]],
+                'durations' => [[100.0, 110.0]],
+            ]),
+            '*/route/v1/foot/*' => Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 150.0,
+                    'duration' => 126.0,
+                    'geometry' => ['coordinates' => [[85.3000, 27.7000], [85.3003, 27.7002], [85.3005, 27.7005]]],
+                ]],
+            ]),
+        ]);
+
+        $response = $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 27.7005,
+            'from_longitude' => 85.3005,
+            'to_stop_id' => $stop2->id,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.access.distance_source', 'walking_network')
+            ->assertJsonPath('content.0.access.distance_km', 0.15)
+            ->assertJsonPath('content.0.access.duration_min', 2.1);
+        $this->assertNotEmpty($response->json('content.0.access.geometry'));
+    }
+
+    public function test_walking_nearest_stop_prefers_walking_distance_over_straight_line(): void
+    {
+        config()->set('services.osrm_foot.base_url', 'http://osrm-foot.test');
+        Sanctum::actingAs(User::factory()->create());
+
+        $closeButBlocked = Stop::create(['name' => 'Close But Blocked', 'latitude' => 27.7001, 'longitude' => 85.3001]);
+        $walkingNearer = Stop::create(['name' => 'Walking Nearer', 'latitude' => 27.7005, 'longitude' => 85.3005]);
+        $destination = Stop::create(['name' => 'Far Destination', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Selection Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $closeButBlocked->id, 'stop_name' => $closeButBlocked->name, 'latitude' => $closeButBlocked->latitude, 'longitude' => $closeButBlocked->longitude, 'order' => 1],
+            ['stop_id' => $walkingNearer->id, 'stop_name' => $walkingNearer->name, 'latitude' => $walkingNearer->latitude, 'longitude' => $walkingNearer->longitude, 'order' => 2],
+            ['stop_id' => $destination->id, 'stop_name' => $destination->name, 'latitude' => $destination->latitude, 'longitude' => $destination->longitude, 'order' => 3],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        // Candidates are sorted crow-fly: Close But Blocked, Walking Nearer, Far Destination.
+        // The walking network says the second stop is much closer on foot (e.g. river crossing).
+        Http::fake([
+            '*/table/v1/foot/*' => Http::response([
+                'code' => 'Ok',
+                'distances' => [[900.0, 60.0, 5000.0]],
+                'durations' => [[800.0, 50.0, 4000.0]],
+            ]),
+            '*/route/v1/foot/*' => Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 60.0,
+                    'duration' => 48.0,
+                    'geometry' => ['coordinates' => [[85.3005, 27.7005], [85.3000, 27.7000]]],
+                ]],
+            ]),
+        ]);
+
+        $response = $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 27.7000,
+            'from_longitude' => 85.3000,
+            'to_stop_id' => $destination->id,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.access.stop.name', 'Walking Nearer')
+            ->assertJsonPath('content.0.access.distance_source', 'walking_network')
+            ->assertJsonPath('content.0.access.distance_km', 0.06);
+    }
+
+    public function test_walking_guidance_falls_back_to_straight_line_when_foot_router_fails(): void
+    {
+        config()->set('services.osrm_foot.base_url', 'http://osrm-foot.test');
+        Sanctum::actingAs(User::factory()->create());
+
+        $stop1 = Stop::create(['name' => 'Fallback Origin', 'latitude' => 27.7000, 'longitude' => 85.3000]);
+        $stop2 = Stop::create(['name' => 'Fallback Destination', 'latitude' => 27.7100, 'longitude' => 85.3100]);
+        $route = Route::create(['name' => 'Fallback Route', 'direction' => 'inbound']);
+        $route->stops()->createMany([
+            ['stop_id' => $stop1->id, 'stop_name' => $stop1->name, 'latitude' => $stop1->latitude, 'longitude' => $stop1->longitude, 'order' => 1],
+            ['stop_id' => $stop2->id, 'stop_name' => $stop2->name, 'latitude' => $stop2->latitude, 'longitude' => $stop2->longitude, 'order' => 2],
+        ]);
+        $this->artisan('transit:refresh-route-cache');
+
+        Http::fake(fn () => Http::response('service unavailable', 503));
+
+        $response = $this->getJson('/api/misc/route-finder?'.http_build_query([
+            'from_latitude' => 27.7005,
+            'from_longitude' => 85.3005,
+            'to_stop_id' => $stop2->id,
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.0.access.stop.name', 'Fallback Origin')
+            ->assertJsonPath('content.0.access.distance_source', 'straight_line');
+        $this->assertGreaterThan(0, $response->json('content.0.access.distance_km'));
+    }
+
     public function test_stop_based_route_finder_does_not_add_walking_legs(): void
     {
         Sanctum::actingAs(User::factory()->create());

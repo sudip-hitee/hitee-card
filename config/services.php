@@ -75,6 +75,17 @@ return [
     ],
 
     /*
+    | OSRM foot-profile instance used for precise walking access/egress
+    | guidance (distance and duration follow the real road/footpath network
+    | instead of straight-line estimates). Leave empty to fall back to
+    | straight-line walking estimates.
+    */
+    'osrm_foot' => [
+        'base_url' => env('OSRM_FOOT_BASE_URL', ''),
+        'timeout' => env('OSRM_FOOT_TIMEOUT', 2),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Nominatim Geocoding (place autocomplete)
     |--------------------------------------------------------------------------
