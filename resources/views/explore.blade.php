@@ -32,7 +32,7 @@
             font-display: swap;
         }
         :root {
-            --ink: #1d1e1e;
+            --ink: #171717;
             --ink-soft: #44474a;
             --ink-mute: #6b6f73;
             --paper: #FAF8F8;
@@ -62,6 +62,7 @@
         @media (max-width: 860px) { .nav-links { display: none; } }
 
         .xp-btn { display: inline-flex; align-items: center; border-radius: 999px; font-weight: 600; font-size: 0.88rem; padding: 8px 18px; text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s, background 0.15s; white-space: nowrap; }
+        .xp-btn:hover { transform: translateY(-1px); }
         .xp-btn:active { transform: scale(0.97); }
         .xp-btn-primary, .btn-primary { background: #171717; color: #fff; }
         .xp-btn-primary:hover, .btn-primary:hover { background: var(--crimson); color: #fff; }
@@ -96,8 +97,8 @@
         .xp-park-marker { background: #ffffff; border: 2px solid #A51C30; color: #A51C30; border-radius: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: 0.72rem; box-shadow: 0 1px 5px rgba(0,0,0,0.25); }
         .xp-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
 
-        .xp-card { display: flex; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; background: var(--raise); }
-        .xp-card:hover { border-color: var(--crimson); box-shadow: 0 2px 10px rgba(180,31,41,0.10); }
+        .xp-card { display: flex; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.15s, box-shadow 0.2s, transform 0.2s cubic-bezier(0.16,1,0.3,1); background: var(--raise); }
+        .xp-card:hover { border-color: var(--crimson); box-shadow: 0 8px 24px -8px rgba(23,23,23,0.18); transform: translateY(-2px); }
         .xp-card-color { width: 5px; flex-shrink: 0; }
         .xp-card-body { padding: 10px 12px; flex: 1; min-width: 0; }
         .xp-card-title { font-weight: 600; font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -137,7 +138,7 @@
         .xp-bus-marker { background: #A51C30; border: 2.5px solid #fff; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 6px rgba(0,0,0,0.35); }
         .xp-bus-marker svg { width: 16px; height: 16px; fill: #fff; }
         .xp-pulse { animation: xpPulse 1.4s ease-out infinite; }
-        @keyframes xpPulse { 0% { box-shadow: 0 0 0 0 rgba(180,31,41,0.5); } 70% { box-shadow: 0 0 0 12px rgba(180,31,41,0); } 100% { box-shadow: 0 0 0 0 rgba(180,31,41,0); } }
+        @keyframes xpPulse { 0% { box-shadow: 0 0 0 0 rgba(165,28,48,0.5); } 70% { box-shadow: 0 0 0 12px rgba(165,28,48,0); } 100% { box-shadow: 0 0 0 0 rgba(165,28,48,0); } }
         @media (prefers-reduced-motion: reduce) { .xp-pulse { animation: none; } }
 
         .xp-loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-mute); font-size: 0.9rem; flex-direction: column; gap: 10px; }
