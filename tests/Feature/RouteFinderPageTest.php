@@ -32,7 +32,7 @@ class RouteFinderPageTest extends TestCase
         $response->assertOk()
             ->assertSee('Fare Route')
             ->assertSee('25.5 pts')
-            ->assertSee('Rs. 25.50');
+            ->assertDontSee('Rs. 25.50');
     }
 
     public function test_web_route_finder_accepts_current_location_coordinates(): void

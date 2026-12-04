@@ -110,7 +110,7 @@
         @else
             @foreach($options as $index => $option)
                 @php
-                    $totalFare = $option['total_fare_pts'];
+                    $totalFareFormatted = $option['total_fare']['formatted'] ?? 'Fare unavailable';
                     $totalDist = $option['total_distance_km'];
                     $isDirect = count($option['legs']) === 1;
                 @endphp
@@ -125,7 +125,7 @@
                             @endif
                         </div>
                         <div class="text-end">
-                            <h5 class="mb-0 text-primary fw-bold">{{ $totalFare === null ? 'Fare unavailable' : 'Rs. '.number_format($totalFare, 2) }}</h5>
+                            <h5 class="mb-0 text-primary fw-bold">{{ $totalFareFormatted }}</h5>
                             <small class="text-muted">{{ number_format($totalDist, 2) }} km total</small>
                         </div>
                     </div>

@@ -60,7 +60,7 @@ class RouteFinderController extends Controller
                 'from' => [
                     'type' => isset($input['from_latitude']) ? 'location' : 'stop',
                     'label' => isset($input['from_latitude'])
-                        ? 'Your location ('.$input['from_latitude'].', '.$input['from_longitude'].')'
+                        ? 'Your location ('.round((float) $input['from_latitude'], 5).', '.round((float) $input['from_longitude'], 5).')'
                         : $from,
                     'resolved' => $legs[0]['from_stop'] ?? null,
                     'walk' => $first['access']['distance_km'] ?? null,
@@ -68,7 +68,7 @@ class RouteFinderController extends Controller
                 'to' => [
                     'type' => isset($input['to_latitude']) ? 'location' : 'stop',
                     'label' => isset($input['to_latitude'])
-                        ? 'Destination location ('.$input['to_latitude'].', '.$input['to_longitude'].')'
+                        ? 'Destination location ('.round((float) $input['to_latitude'], 5).', '.round((float) $input['to_longitude'], 5).')'
                         : $to,
                     'resolved' => $legs[count($legs) - 1]['to_stop'] ?? null,
                     'walk' => $first['egress']['distance_km'] ?? null,
