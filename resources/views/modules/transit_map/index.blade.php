@@ -102,7 +102,7 @@
             <div class="tm-timeline" id="tmTimeline"></div>
         </div>
 
-        <div class="tm-attrib">Stop &amp; route data: Hitee + GaadiGuide community · Map © OpenStreetMap contributors © CARTO</div>
+        <div class="tm-attrib">Stop &amp; route data: Hitee + GaadiGuide community · Map © OpenStreetMap contributors</div>
     </div>
     <div id="transitMap"></div>
 </div>
@@ -112,9 +112,9 @@
 <script>
 (function () {
     const map = L.map('transitMap', { zoomControl: true, preferCanvas: true }).setView([27.692, 85.324], 12);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
-        subdomains: 'abcd', maxZoom: 20,
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        subdomains: 'abc', maxZoom: 19,
     }).addTo(map);
     map.zoomControl.setPosition('topright');
 
