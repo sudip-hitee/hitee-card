@@ -95,4 +95,21 @@ class PublicSurfaceTest extends TestCase
         }
         $this->getJson('/explore/buses')->assertStatus(429);
     }
+
+    public function test_explore_parkings_are_public_and_sanitized(): void
+    {
+        \App\Models\Parking::withoutEvents(fn () => \Illuminate\Support\Facades\DB::table('parkings')->insert([
+            'name' => 'Test Park', 'location' => 'Kathmandu', 'latitude' => 27.7, 'longitude' => 85.3,
+            'status' => 'opened', 'total_capacity' => 40, 'owner_name' => 'Secret Owner', 'owner_phone' => '9800000000',
+            'created_at' => now(), 'updated_at' => now(),
+        ]));
+        \Illuminate\Support\Facades\Cache::forget('explore-parkings');
+
+        $payload = $this->getJson('/explore/parkings')->assertStatus(200)->json();
+        $this->assertNotEmpty($payload['parkings']);
+        $first = $payload['parkings'][0];
+        $this->assertArrayHasKey('name', $first);
+        $this->assertArrayNotHasKey('owner_phone', $first);
+        $this->assertArrayNotHasKey('owner_name', $first);
+    }
 }

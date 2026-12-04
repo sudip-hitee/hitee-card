@@ -308,26 +308,7 @@
 </head>
 <body>
 
-<nav class="nav" id="nav">
-    <div class="wrap nav-in">
-        <a href="{{ url('/') }}" aria-label="Hitee home">
-            <picture>
-                <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
-                <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility" class="nav-logo">
-            </picture>
-        </a>
-        <div class="nav-links">
-            <a href="{{ route('explore') }}">Live map</a>
-            <a href="#network">The network</a>
-            <a href="#pilot">Pilot</a>
-            <a href="#faq">FAQ</a>
-        </div>
-        <div class="nav-end">
-            <a href="{{ route('login') }}" class="nav-signin">Sign in</a>
-            <a href="{{ route('register') }}" class="btn btn-primary btn-sm">Get your card</a>
-        </div>
-    </div>
-</nav>
+@include('public.header')
 
 <header class="hero">
     <div class="wrap hero-grid">

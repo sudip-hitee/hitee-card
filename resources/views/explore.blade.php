@@ -23,6 +23,13 @@
             font-style: normal;
             font-display: swap;
         }
+        @font-face {
+            font-family: 'Source Sans 3';
+            src: url('{{ asset('assets/fonts/landing/sourcesans3-var.woff2') }}') format('woff2');
+            font-weight: 200 900;
+            font-style: normal;
+            font-display: swap;
+        }
         :root {
             --ink: #1d1e1e;
             --ink-soft: #44474a;
@@ -35,27 +42,39 @@
             --crimson-deep: #7D1424;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        h1, h2, h3, h4, button, .xp-btn, .btn, .xp-chip, .xp-card-title, .xp-detail-title, .xp-nudge h3, .nav-links a, .nav-signin { font-family: 'Outfit', system-ui, sans-serif; }
         html, body { height: 100%; overflow: hidden; }
-        body { font-family: 'Outfit', system-ui, sans-serif; background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
+        body { font-family: 'Source Sans 3', system-ui, sans-serif; background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
 
-        /* top bar */
-        .xp-top { height: 58px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--raise); border-bottom: 1px solid var(--line); position: relative; z-index: 600; }
-        .xp-top img { height: 30px; width: auto; display: block; }
-        .xp-title { font-weight: 650; font-size: 0.98rem; }
-        .xp-title span { color: var(--ink-mute); font-weight: 450; }
-        .xp-end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-        .xp-signin { font-size: 0.9rem; font-weight: 500; color: var(--ink-soft); text-decoration: none; padding: 7px 6px; }
-        .xp-signin:hover { color: var(--ink); }
+        /* shared header (same as landing) */
+        .nav { height: 64px; display: flex; align-items: center; background: var(--raise); border-bottom: 1px solid var(--line); position: relative; z-index: 600; }
+        .wrap { width: 100%; max-width: 100%; padding: 0 18px; margin: 0; }
+        .nav-in { display: flex; align-items: center; width: 100%; gap: 28px; }
+        .nav-brand { line-height: 0; }
+        .nav-logo { height: 34px; width: auto; display: block; }
+        .nav-links { display: flex; gap: 26px; margin-left: 12px; }
+        .nav-links a { font-size: 0.92rem; font-weight: 500; color: var(--ink-soft); text-decoration: none; transition: color 0.15s; }
+        .nav-links a:hover, .nav-links a[aria-current='page'] { color: var(--crimson); }
+        .nav-end { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+        .nav-signin { font-size: 0.92rem; font-weight: 500; color: var(--ink-soft); text-decoration: none; padding: 8px 6px; }
+        .nav-signin:hover { color: var(--ink); }
+        @media (max-width: 860px) { .nav-links { display: none; } }
+
         .xp-btn { display: inline-flex; align-items: center; border-radius: 999px; font-weight: 600; font-size: 0.88rem; padding: 8px 18px; text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s, background 0.15s; white-space: nowrap; }
         .xp-btn:active { transform: scale(0.97); }
-        .xp-btn-primary { background: var(--crimson); color: #fff; }
-        .xp-btn-primary:hover { background: var(--crimson-deep); }
+        .xp-btn-primary, .btn-primary { background: #171717; color: #fff; }
+        .xp-btn-primary:hover, .btn-primary:hover { background: var(--crimson); color: #fff; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; text-decoration: none; transition: background 0.15s, transform 0.15s; white-space: nowrap; }
+        .btn:active { transform: scale(0.97); }
+        .btn-sm { padding: 8px 18px; font-size: 0.88rem; }
 
         /* shell */
-        .xp-shell { display: flex; height: calc(100dvh - 58px); }
+        .xp-shell { display: flex; height: calc(100dvh - 64px); }
         .xp-shell.embedded { height: 100dvh; }
         .xp-side { width: 360px; min-width: 360px; background: var(--raise); display: flex; flex-direction: column; z-index: 500; border-right: 1px solid var(--line); }
         .xp-side-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--tint); }
+        .xp-page-title { font-family: 'Outfit', system-ui, sans-serif; font-weight: 650; font-size: 1.02rem; letter-spacing: -0.01em; margin-bottom: 12px; }
+        .xp-page-title span { display: block; color: var(--ink-mute); font-weight: 450; font-size: 0.8rem; margin-top: 1px; }
         .xp-search { position: relative; }
         .xp-search input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px 9px 36px; font-size: 0.9rem; font-family: inherit; background: var(--paper); color: var(--ink); }
         .xp-search input:focus { outline: none; border-color: var(--crimson); background: var(--raise); }
@@ -63,6 +82,17 @@
         .xp-chips { display: flex; gap: 8px; margin-top: 10px; }
         .xp-chip { border: 1px solid var(--line); background: var(--raise); color: var(--ink-soft); font-size: 0.78rem; font-family: inherit; font-weight: 550; padding: 4px 14px; border-radius: 999px; cursor: pointer; transition: all 0.15s; }
         .xp-chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+        .xp-chip-parking i { font-size: 0.95rem; margin-right: 2px; }
+        .xp-chip-parking.active { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+        .xp-park-pop { font-family: 'Source Sans 3', system-ui, sans-serif; min-width: 200px; }
+        .xp-park-pop h4 { font-family: 'Outfit', system-ui, sans-serif; font-size: 0.95rem; font-weight: 700; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+        .xp-park-pop .xp-park-loc { font-size: 0.82rem; color: #6b6f73; margin-bottom: 8px; }
+        .xp-park-pop .xp-park-meta { font-size: 0.8rem; color: #44474a; margin-bottom: 8px; display: flex; gap: 12px; }
+        .xp-park-pop .xp-park-verified { color: #A51C30; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+        .xp-park-pop table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        .xp-park-pop td { padding: 4px 0; border-top: 1px solid #E8E3E3; color: #44474a; }
+        .xp-park-pop td:last-child { text-align: right; font-weight: 600; color: #171717; white-space: nowrap; }
+        .xp-park-marker { background: #ffffff; border: 2px solid #A51C30; color: #A51C30; border-radius: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: 0.72rem; box-shadow: 0 1px 5px rgba(0,0,0,0.25); }
         .xp-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
 
         .xp-card { display: flex; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; background: var(--raise); }
@@ -73,8 +103,8 @@
         .xp-card-meta { display: flex; gap: 12px; margin-top: 4px; font-size: 0.76rem; color: var(--ink-mute); flex-wrap: wrap; }
         .xp-card-meta span { display: inline-flex; align-items: center; gap: 4px; }
         .xp-badge { font-size: 0.63rem; padding: 2px 8px; border-radius: 999px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; }
-        .xp-badge-hitee { background: #e8f5e9; color: #2e7d32; }
-        .xp-badge-community { background: #eef2ff; color: #4f46e5; }
+        .xp-badge-hitee { background: #171717; color: #ffffff; }
+        .xp-badge-community { background: #FDF0F2; color: #A51C30; }
 
         /* detail */
         .xp-detail { display: none; flex-direction: column; flex: 1; min-height: 0; }
@@ -95,7 +125,7 @@
         .xp-stop::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--line); }
         .xp-stop:first-child::before { top: 50%; }
         .xp-stop:last-child::before { bottom: 50%; }
-        .xp-stop-dot { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--raise); box-shadow: 0 0 0 2px #c8cdd4; flex-shrink: 0; margin-top: 2px; position: relative; z-index: 2; background: #c8cdd4; }
+        .xp-stop-dot { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--raise); box-shadow: 0 0 0 2px #d8b3ba; flex-shrink: 0; margin-top: 2px; position: relative; z-index: 2; background: #d8b3ba; }
         .xp-stop-name { font-size: 0.86rem; color: var(--ink-soft); line-height: 1.35; padding-top: 1px; }
         .xp-stop:hover .xp-stop-name { color: var(--crimson); }
         .xp-end-label { font-size: 0.64rem; color: var(--ink-mute); display: block; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 650; }
@@ -103,7 +133,7 @@
         #xpMap { flex: 1; min-width: 0; background: #e9ecef; }
         .xp-attrib { padding: 7px 14px; font-size: 0.67rem; color: var(--ink-mute); border-top: 1px solid var(--tint); background: var(--paper); }
 
-        .xp-bus-marker { background: #16a34a; border: 2.5px solid #fff; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 6px rgba(0,0,0,0.35); }
+        .xp-bus-marker { background: #A51C30; border: 2.5px solid #fff; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 6px rgba(0,0,0,0.35); }
         .xp-bus-marker svg { width: 16px; height: 16px; fill: #fff; }
         .xp-pulse { animation: xpPulse 1.4s ease-out infinite; }
         @keyframes xpPulse { 0% { box-shadow: 0 0 0 0 rgba(180,31,41,0.5); } 70% { box-shadow: 0 0 0 12px rgba(180,31,41,0); } 100% { box-shadow: 0 0 0 0 rgba(180,31,41,0); } }
@@ -130,33 +160,19 @@
         @media (max-width: 767px) {
             .xp-shell { flex-direction: column-reverse; }
             .xp-side { width: 100%; min-width: 100%; max-height: 46%; border-right: none; border-top: 1px solid var(--line); }
-            .xp-title span { display: none; }
         }
     </style>
 </head>
 <body>
 
 @if(!$embedded)
-<div class="xp-top">
-    <a href="{{ url('/') }}" aria-label="Hitee home"><picture>
-        <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
-        <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility">
-    </picture></a>
-    <div class="xp-title">Live transit map <span>every route, every stop, buses in real time</span></div>
-    <div class="xp-end">
-        @guest
-            <a href="{{ route('login') }}" class="xp-signin">Sign in</a>
-            <a href="{{ route('register') }}" class="xp-btn xp-btn-primary">Get your card</a>
-        @else
-            <a href="{{ route('dashboard') }}" class="xp-btn xp-btn-primary" style="background: var(--ink)">Open dashboard</a>
-        @endguest
-    </div>
-</div>
+@include('public.header')
 @endif
 
 <div class="xp-shell {{ $embedded ? 'embedded' : '' }}">
     <div class="xp-side">
         <div class="xp-side-head">
+            <div class="xp-page-title">Live transit map <span>every route, every stop, buses in real time</span></div>
             <div class="xp-search">
                 <i class="bx bx-search"></i>
                 <input type="text" id="xpSearch" placeholder="Search routes or stops" autocomplete="off">
@@ -165,6 +181,7 @@
                 <button class="xp-chip active" data-filter="all">All routes</button>
                 <button class="xp-chip" data-filter="hitee">Hitee</button>
                 <button class="xp-chip" data-filter="community">Community</button>
+                <button class="xp-chip xp-chip-parking" id="xpParkingToggle" aria-pressed="false"><i class="bx bxs-parking"></i> Parking</button>
             </div>
         </div>
 
@@ -222,8 +239,8 @@
         highlightMarker: null,
     };
 
-    var COMMUNITY_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#3b82f6', fillOpacity: 0.95 };
-    var OWN_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#16a34a', fillOpacity: 0.95 };
+    var COMMUNITY_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#A51C30', fillOpacity: 0.95 };
+    var OWN_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#7D1424', fillOpacity: 0.95 };
 
     function escapeHtml(value) {
         return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -494,15 +511,72 @@
         state.search = e.target.value;
         renderList();
     });
-    document.querySelectorAll('.xp-chip').forEach(function (chip) {
+    document.querySelectorAll('.xp-chip[data-filter]').forEach(function (chip) {
         chip.addEventListener('click', function () {
-            document.querySelectorAll('.xp-chip').forEach(function (c) { c.classList.remove('active'); });
+            document.querySelectorAll('.xp-chip[data-filter]').forEach(function (c) { c.classList.remove('active'); });
             chip.classList.add('active');
             state.filter = chip.dataset.filter;
             renderList();
         });
     });
     document.getElementById('xpBack').addEventListener('click', closeRoute);
+
+    /* Parking layer: loaded once on first toggle, then shown/hidden. */
+    var parkingState = { loaded: false, visible: false, layer: L.layerGroup() };
+    var parkingToggle = document.getElementById('xpParkingToggle');
+
+    function parkingPopupHtml(p) {
+        var rows = (p.fees || []).map(function (f) {
+            return '<tr><td>' + escapeHtml(f.title) + (f.subtitle ? ' <span style="color:#6b6f73">(' + escapeHtml(f.subtitle) + ')</span>' : '') + '</td><td>Rs ' + escapeHtml(f.price_rs) + '</td></tr>';
+        }).join('');
+        return '<div class="xp-park-pop">' +
+            '<h4>' + escapeHtml(p.name) + '</h4>' +
+            (p.verified ? '<span class="xp-park-verified">Hitee verified</span>' : '') +
+            (p.location ? '<div class="xp-park-loc">' + escapeHtml(p.location) + '</div>' : '') +
+            '<div class="xp-park-meta">' + (p.capacity ? '<span>Capacity ' + escapeHtml(p.capacity) + '</span>' : '') + '</div>' +
+            (rows ? '<table>' + rows + '</table>' : '') +
+        '</div>';
+    }
+
+    function plotParkings(parkings) {
+        parkingState.layer.clearLayers();
+        parkings.forEach(function (p) {
+            var icon = L.divIcon({ className: '', html: '<div class="xp-park-marker">P</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+            L.marker([p.latitude, p.longitude], { icon: icon })
+                .bindPopup(parkingPopupHtml(p), { maxWidth: 280 })
+                .addTo(parkingState.layer);
+        });
+    }
+
+    function setParkingVisible(visible) {
+        parkingState.visible = visible;
+        parkingToggle.classList.toggle('active', visible);
+        parkingToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+        if (visible) {
+            parkingState.layer.addTo(map);
+        } else {
+            map.removeLayer(parkingState.layer);
+        }
+    }
+
+    parkingToggle.addEventListener('click', function () {
+        if (!parkingState.loaded) {
+            parkingToggle.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Parking';
+            fetch('{{ route('explore.parkings') }}', { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+                .then(function (data) {
+                    parkingState.loaded = true;
+                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking (' + data.parkings.length + ')';
+                    plotParkings(data.parkings);
+                    setParkingVisible(true);
+                })
+                .catch(function () {
+                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking';
+                });
+            return;
+        }
+        setParkingVisible(!parkingState.visible);
+    });
 })();
 </script>
 

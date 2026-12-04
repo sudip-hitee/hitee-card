@@ -61,6 +61,7 @@ Route::middleware(['throttle:60,1'])->group(function () {
     Route::get('/explore/data', [TransitMapController::class, 'data'])->name('explore.data');
     Route::get('/explore/route/{type}/{id}', [TransitMapController::class, 'route'])->name('explore.route');
     Route::get('/explore/buses', [TransitMapController::class, 'buses'])->name('explore.buses');
+    Route::get('/explore/parkings', [ExploreController::class, 'parkings'])->name('explore.parkings');
 });
 
 // API Documentation Landing Page
