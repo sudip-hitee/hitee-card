@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bus;
 use App\Models\Parking;
 use App\Models\Stop;
+use App\Services\GeocodingService;
 use App\Services\RoutingService;
 use App\Services\Transit\RouteFinderService;
 use App\Services\Transit\TransitRouteCache;
@@ -198,6 +199,7 @@ class MiscController extends Controller
     {
         $request->validate([
             'search' => 'nullable|string|min:2',
+            'include_places' => 'nullable|boolean',
         ]);
 
         $result = app(TransitRouteCache::class)->searchStops($request->get('search'), 20);
@@ -206,7 +208,22 @@ class MiscController extends Controller
             'name' => $stop['name'],
             'latitude' => $stop['latitude'],
             'longitude' => $stop['longitude'],
+            'type' => 'stop',
         ]);
+
+        // Opt-in geocoded places after stops — same contract as the web route finder.
+        if ($request->boolean('include_places') && trim((string) $request->get('search')) !== '') {
+            foreach (app(GeocodingService::class)->searchPlaces((string) $request->get('search'), 5) as $place) {
+                $stops->push([
+                    'id' => null,
+                    'name' => $place['name'],
+                    'display_name' => $place['display_name'],
+                    'latitude' => $place['latitude'],
+                    'longitude' => $place['longitude'],
+                    'type' => 'place',
+                ]);
+            }
+        }
 
         return apiResponse(true, 'Stops fetched successfully', $stops);
     }

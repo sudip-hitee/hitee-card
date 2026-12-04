@@ -9,6 +9,7 @@ use App\Models\Route as RouteModel;
 use App\Models\ServicePartner;
 use App\Models\Stop;
 use App\Models\User;
+use App\Services\GeocodingService;
 use App\Services\Transit\TransitRouteCache;
 use Illuminate\Http\Request;
 
@@ -289,13 +290,32 @@ class SearchController extends Controller
             max(1, (int) $request->get('page', 1)),
         );
 
+        $results = collect($result['items'])->map(fn (array $stop) => [
+            'id' => $stop['id'],
+            'text' => $stop['name'],
+            'lat' => $stop['latitude'],
+            'lng' => $stop['longitude'],
+            'type' => 'stop',
+        ]);
+
+        // Place suggestions are strictly opt-in: only the route finder asks
+        // for them. Stop-assignment screens must never receive non-stop items.
+        if ($request->boolean('include_places') && trim((string) $request->get('q')) !== '') {
+            $places = app(GeocodingService::class)->searchPlaces((string) $request->get('q'), 5);
+            foreach ($places as $place) {
+                $results->push([
+                    'id' => 'place-'.$place['osm_type'].'-'.$place['osm_id'],
+                    'text' => $place['name'],
+                    'subtitle' => $place['display_name'],
+                    'lat' => $place['latitude'],
+                    'lng' => $place['longitude'],
+                    'type' => 'place',
+                ]);
+            }
+        }
+
         return response()->json([
-            'results' => collect($result['items'])->map(fn (array $stop) => [
-                'id' => $stop['id'],
-                'text' => $stop['name'],
-                'lat' => $stop['latitude'],
-                'lng' => $stop['longitude'],
-            ])->toArray(),
+            'results' => $results->toArray(),
             'pagination' => ['more' => $result['has_more']],
         ]);
     }

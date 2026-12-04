@@ -46,6 +46,7 @@
                             </select>
                             <input type="hidden" name="to_latitude" id="to_latitude" value="{{ request('to_latitude') }}">
                             <input type="hidden" name="to_longitude" id="to_longitude" value="{{ request('to_longitude') }}">
+                            <small id="toPlaceStatus" class="text-muted d-block"></small>
                         </div>
                         <div class="col-md-2">
                             <button type="submit" class="btn btn-primary w-100">
@@ -236,14 +237,48 @@
                 url: "{{ route('search.stops') }}",
                 dataType: 'json',
                 delay: 250,
-                data: params => ({ q: params.term, page: params.page }),
+                data: params => ({ q: params.term, page: params.page, include_places: 1 }),
                 processResults: (data, params) => ({ results: data.results, pagination: { more: data.pagination.more } }),
                 cache: true
             },
-            placeholder: 'Select a stop...',
+            placeholder: 'Stop or place...',
             minimumInputLength: 1,
-            width: '100%'
+            width: '100%',
+            templateResult: function (item) {
+                if (item.loading || !item.type) {
+                    return item.text;
+                }
+                var $wrap = $('<span>');
+                $('<span class="badge me-1">')
+                    .addClass(item.type === 'place' ? 'bg-label-success' : 'bg-label-primary')
+                    .text(item.type === 'place' ? 'Place' : 'Stop')
+                    .appendTo($wrap);
+                $('<span>').text(item.text).appendTo($wrap);
+                if (item.subtitle) {
+                    $('<small class="text-muted d-block">').text(item.subtitle).appendTo($wrap);
+                }
+                return $wrap;
+            }
         });
+
+        // Places carry coordinates rather than a stop id: fill the hidden
+        // coordinate inputs, clear the select so validation never sees the
+        // pseudo-id, and tell the user exactly what will happen.
+        function bindPlaceSelection(selectId, latId, lngId, statusId) {
+            $(selectId).on('select2:select', function (e) {
+                var data = e.params.data;
+                if (data.type !== 'place') {
+                    return;
+                }
+                var lat = data.lat, lng = data.lng, text = data.text;
+                $(selectId).val(null).trigger('change');
+                $(latId).val(lat);
+                $(lngId).val(lng);
+                $(statusId).text('Place "' + text + '" will be used — the nearest stop is picked automatically.');
+            });
+        }
+        bindPlaceSelection('#from', '#from_latitude', '#from_longitude', '#currentLocationStatus');
+        bindPlaceSelection('#to', '#to_latitude', '#to_longitude', '#toPlaceStatus');
 
         $('#from').on('change', function () {
             if ($(this).val()) {
@@ -254,6 +289,7 @@
         $('#to').on('change', function () {
             if ($(this).val()) {
                 $('#to_latitude,#to_longitude').val('');
+                $('#toPlaceStatus').text('');
             }
         });
 

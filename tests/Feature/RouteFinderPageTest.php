@@ -6,6 +6,7 @@ use App\Models\Route;
 use App\Models\Stop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class RouteFinderPageTest extends TestCase
@@ -96,5 +97,38 @@ class RouteFinderPageTest extends TestCase
         $response->assertOk()
             ->assertSee('id="from"', false)
             ->assertSee('useCurrentLocation');
+    }
+
+    public function test_stop_search_includes_places_only_when_requested(): void
+    {
+        $user = User::factory()->create();
+        Stop::create(['name' => 'Ratna Park Stop', 'latitude' => 27.7, 'longitude' => 85.3]);
+        $this->artisan('transit:refresh-route-cache');
+
+        Http::fake([
+            '*' => Http::response([[
+                'osm_type' => 'node',
+                'osm_id' => 123,
+                'name' => 'Ratna Park',
+                'display_name' => 'Ratna Park, Kathmandu',
+                'lat' => '27.7062',
+                'lon' => '85.3146',
+            ]], 200),
+        ]);
+        config()->set('services.nominatim.base_url', 'http://nominatim.test');
+
+        $plain = $this->actingAs($user)->getJson(route('search.stops', ['q' => 'ratna']));
+        $plain->assertOk();
+        $this->assertSame(['stop'], array_column($plain->json('results'), 'type'));
+
+        $merged = $this->actingAs($user)->getJson(route('search.stops', ['q' => 'ratna', 'include_places' => 1]));
+        $merged->assertOk();
+        $results = $merged->json('results');
+        $this->assertSame('stop', $results[0]['type']);
+        $place = collect($results)->firstWhere('type', 'place');
+        $this->assertNotNull($place);
+        $this->assertSame('Ratna Park', $place['text']);
+        $this->assertSame('Ratna Park, Kathmandu', $place['subtitle']);
+        $this->assertEqualsWithDelta(85.3146, $place['lng'], 0.0001);
     }
 }

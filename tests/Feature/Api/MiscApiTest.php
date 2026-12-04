@@ -8,6 +8,7 @@ use App\Models\Route;
 use App\Models\Stop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -392,5 +393,56 @@ class MiscApiTest extends TestCase
         $download->assertStatus(200)
             ->assertHeader('X-Stops-Cache-Checksum', $meta->json('content.checksum'));
         $this->assertStringContainsString('hitee-stops-cache.json', (string) $download->headers->get('content-disposition'));
+    }
+
+    public function test_place_suggestions_are_opt_in_and_come_after_stops(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        Stop::create(['name' => 'Ratna Park Stop', 'latitude' => 27.7, 'longitude' => 85.3]);
+        $this->artisan('transit:refresh-route-cache');
+
+        Http::fake([
+            '*' => Http::response([[
+                'osm_type' => 'node',
+                'osm_id' => 123,
+                'name' => 'Ratna Park',
+                'display_name' => 'Ratna Park, Kathmandu',
+                'lat' => '27.7062',
+                'lon' => '85.3146',
+                'category' => 'leisure',
+                'type' => 'park',
+            ]], 200),
+        ]);
+        config()->set('services.nominatim.base_url', 'http://nominatim.test');
+
+        // Default: no places, stops keep exact backward-compatible shape.
+        $plain = $this->getJson('/api/misc/stops?search=ratna');
+        $plain->assertStatus(200);
+        $this->assertSame(['stop'], array_column($plain->json('content'), 'type'));
+
+        // Opt-in: stop first, place after with coordinates and null id.
+        $merged = $this->getJson('/api/misc/stops?search=ratna&include_places=1');
+        $merged->assertStatus(200);
+        $content = $merged->json('content');
+        $this->assertSame('stop', $content[0]['type']);
+        $place = collect($content)->firstWhere('type', 'place');
+        $this->assertNotNull($place);
+        $this->assertNull($place['id']);
+        $this->assertSame('Ratna Park', $place['name']);
+        $this->assertEqualsWithDelta(27.7062, $place['latitude'], 0.0001);
+    }
+
+    public function test_place_suggestions_degrade_gracefully_when_geocoder_is_down(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        Stop::create(['name' => 'Fallback Stop', 'latitude' => 27.7, 'longitude' => 85.3]);
+        $this->artisan('transit:refresh-route-cache');
+
+        Http::fake(fn () => Http::response('down', 500));
+        config()->set('services.nominatim.base_url', 'http://nominatim.test');
+
+        $response = $this->getJson('/api/misc/stops?search=fallback&include_places=1');
+        $response->assertStatus(200);
+        $this->assertSame(['stop'], array_column($response->json('content'), 'type'));
     }
 }

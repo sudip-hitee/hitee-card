@@ -38,13 +38,13 @@ return [
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
-        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL') . '/auth/facebook/callback'),
+        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL').'/auth/facebook/callback'),
     ],
 
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL') . '/auth/google/callback'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL').'/auth/google/callback'),
     ],
 
     'khalti' => [
@@ -67,11 +67,26 @@ return [
     | routing and always fall back to straight-line distance.
     */
     'osrm' => [
-        'base_url'  => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
-        'profile'   => env('OSRM_PROFILE', 'driving'),
-        'timeout'   => env('OSRM_TIMEOUT', 4),
+        'base_url' => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
+        'profile' => env('OSRM_PROFILE', 'driving'),
+        'timeout' => env('OSRM_TIMEOUT', 4),
         'cache_ttl' => env('OSRM_CACHE_TTL', 300),
         'path_cache_ttl' => env('OSRM_PATH_CACHE_TTL', 86400),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nominatim Geocoding (place autocomplete)
+    |--------------------------------------------------------------------------
+    | Self-hosted Nominatim instance used for place suggestions in the route
+    | finder. Leave empty to disable place suggestions — stop search keeps
+    | working from the local cache regardless.
+    |
+    */
+    'nominatim' => [
+        'base_url' => env('NOMINATIM_BASE_URL', ''),
+        'timeout' => env('NOMINATIM_TIMEOUT', 3),
+        'cache_ttl' => env('NOMINATIM_CACHE_TTL', 600),
     ],
 
     'fleet' => [
