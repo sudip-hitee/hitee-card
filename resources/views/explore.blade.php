@@ -72,12 +72,12 @@
         .nav-signin:hover { color: var(--ink); }
         @media (max-width: 860px) { .nav-links { display: none; } }
 
-        .xp-btn { display: inline-flex; align-items: center; border-radius: 999px; font-weight: 600; font-size: 0.88rem; padding: 8px 18px; text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s, background 0.15s; white-space: nowrap; }
+        .xp-btn { display: inline-flex; align-items: center; border-radius: 9px; font-weight: 600; font-size: 0.88rem; padding: 8px 18px; text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s, background 0.15s; white-space: nowrap; }
         .xp-btn:hover { transform: translateY(-1px); }
         .xp-btn:active { transform: scale(0.97); }
         .xp-btn-primary, .btn-primary { background: #171717; color: #fff; }
         .xp-btn-primary:hover, .btn-primary:hover { background: var(--crimson); color: #fff; }
-        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; text-decoration: none; transition: background 0.15s, transform 0.15s; white-space: nowrap; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; font-weight: 600; font-size: 0.95rem; padding: 11px 22px; cursor: pointer; border: 1.5px solid transparent; text-decoration: none; transition: background 0.15s, transform 0.15s; white-space: nowrap; }
         .btn:active { transform: scale(0.97); }
         .btn-sm { padding: 8px 18px; font-size: 0.88rem; }
 
