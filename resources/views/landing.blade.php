@@ -78,7 +78,7 @@
         :root {
             --ink: #171717;
             --ink-soft: #44474a;
-            --ink-mute: #6b6f73;
+            --ink-mute: #5A5A5A;
             --paper: #FAF8F8;
             --paper-raise: #ffffff;
             --paper-tint: #f4f1f1;
