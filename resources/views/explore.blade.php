@@ -144,6 +144,7 @@
         .xp-loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-mute); font-size: 0.9rem; flex-direction: column; gap: 10px; }
         .xp-spinner { width: 22px; height: 22px; border: 2.5px solid var(--line); border-top-color: var(--crimson); border-radius: 50%; animation: xpSpin 0.8s linear infinite; }
         @keyframes xpSpin { to { transform: rotate(360deg); } }
+        .xp-mode-shell { padding: 12px 14px 0; }
         .xp-mode { display: flex; background: var(--tint); border-radius: 10px; padding: 3px; margin-top: 10px; }
         .xp-mode-btn { flex: 1; border: none; background: transparent; border-radius: 8px; padding: 8px 8px; font-size: 0.84rem; font-weight: 600; font-family: 'Outfit', system-ui, sans-serif; color: var(--ink-soft); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s, color 0.15s; }
         .xp-mode-btn.active { background: var(--raise); color: var(--crimson); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
@@ -192,15 +193,16 @@
 
 <div class="xp-shell {{ $embedded ? 'embedded' : '' }}">
     <div class="xp-side">
+        <div class="xp-mode-shell"><div class="xp-mode" role="tablist">
+                <button class="xp-mode-btn active" id="xpModeRoutes" role="tab" aria-selected="true"><i class="bx bx-transfer-alt"></i> Routes</button>
+                <button class="xp-mode-btn" id="xpModeParking" role="tab" aria-selected="false"><i class="bx bxs-parking"></i> Parking</button>
+            </div>
+        </div>
         <div class="xp-side-head">
             <div class="xp-page-title">Live transit map <span>every route, every stop, buses in real time</span></div>
             <div class="xp-search">
                 <i class="bx bx-search"></i>
                 <input type="text" id="xpSearch" placeholder="Search routes or stops" autocomplete="off">
-            </div>
-            <div class="xp-mode" role="tablist">
-                <button class="xp-mode-btn active" id="xpModeRoutes" role="tab" aria-selected="true"><i class="bx bx-transfer-alt"></i> Routes</button>
-                <button class="xp-mode-btn" id="xpModeParking" role="tab" aria-selected="false"><i class="bx bxs-parking"></i> Parking</button>
             </div>
             <div class="xp-chips" id="xpParkFilters" style="display:none">
                 <button class="xp-chip active" data-park="all">All</button>
