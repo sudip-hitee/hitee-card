@@ -180,7 +180,7 @@
         .hero-card-3d img { width: 100%; height: auto; filter: drop-shadow(0 32px 48px var(--shadow-tint)); border-radius: 12px; }
         .hero-card-glare { position: absolute; inset: 0; border-radius: 12px; pointer-events: none; background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,0.28) 0%, transparent 55%); opacity: 0; transition: opacity 0.3s; mix-blend-mode: screen; }
         .hero-card-3d:hover .hero-card-glare { opacity: 1; }
-        .hero-glimmer { position: absolute; top: -10%; bottom: -10%; width: 34%; left: -45%; pointer-events: none; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.30), transparent); mix-blend-mode: screen; }
+        .hero-glimmer { position: absolute; top: -10%; bottom: -10%; width: 22%; left: -40%; pointer-events: none; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.11), transparent); mix-blend-mode: screen; }
         @media (prefers-reduced-motion: reduce) { .hero-glimmer, .hero-card-glare { display: none; } }
 
         /* stats band */
