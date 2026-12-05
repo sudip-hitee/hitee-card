@@ -13,8 +13,8 @@
 
     <link rel="preload" href="{{ asset('assets/fonts/landing/outfit-var.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('assets/vendor/boxicons/css/boxicons.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/vendor/leaflet/leaflet.css') }}">
-    <script src="{{ asset('assets/vendor/leaflet/leaflet.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('assets/vendor/maplibre/maplibre-gl.css') }}">
+    <script src="{{ asset('assets/vendor/maplibre/maplibre-gl.js') }}"></script>
 
     <style>
         @font-face {
@@ -202,7 +202,7 @@
             <div class="xp-timeline" id="xpTimeline"></div>
         </div>
 
-        <div class="xp-attrib">Stop and route data: Hitee + GaadiGuide community. Map © OpenStreetMap contributors.</div>
+        <div class="xp-attrib">Stop and route data: Hitee + GaadiGuide community. Map © OpenStreetMap contributors, rendering OpenFreeMap.</div>
     </div>
     <div id="xpMap"></div>
 </div>
@@ -224,30 +224,163 @@
 
 <script>
 (function () {
-    var map = L.map('xpMap', { zoomControl: true, preferCanvas: true }).setView([27.692, 85.324], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        subdomains: 'abc', maxZoom: 19,
-    }).addTo(map);
-    map.zoomControl.setPosition('topright');
+    /* Vector basemap: Google-style "liberty" theme on OpenFreeMap tiles (OSM data),
+       with Hitee routes, stops, live buses and parking plotted on top. */
+    var CRIMSON = '#A51C30';
+    var CRIMSON_DEEP = '#7D1424';
 
-    var canvasRenderer = L.canvas({ padding: 0.4 });
+    var map = new maplibregl.Map({
+        container: 'xpMap',
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [85.324, 27.692],
+        zoom: 11.6,
+        attributionControl: { compact: true },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
     var state = {
         data: null, filter: 'all', search: '',
-        stopsLayer: L.layerGroup().addTo(map),
-        routeLayer: null, routeStopLayer: null,
-        busLayer: L.layerGroup().addTo(map),
         busMarkers: {}, activeRoute: null, activeDirection: 0,
-        highlightMarker: null,
+        pulseMarker: null, styleReady: false,
     };
 
-    var COMMUNITY_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#A51C30', fillOpacity: 0.95 };
-    var OWN_STOP_STYLE = { radius: 5, weight: 1.5, color: '#ffffff', fillColor: '#7D1424', fillOpacity: 0.95 };
+    var emptyGeo = { type: 'FeatureCollection', features: [] };
 
     function escapeHtml(value) {
         return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
+    }
+
+    function pointFeature(lat, lng, props) {
+        return { type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: props || {} };
+    }
+
+    map.on('load', function () {
+        /* all network stops */
+        map.addSource('stops', { type: 'geojson', data: emptyGeo });
+        map.addLayer({
+            id: 'stops-circle', type: 'circle', source: 'stops',
+            paint: {
+                'circle-radius': 4.5,
+                'circle-color': ['match', ['get', 'src'], 'hitee', CRIMSON_DEEP, CRIMSON],
+                'circle-opacity': 0.9,
+                'circle-stroke-width': 1.5,
+                'circle-stroke-color': '#ffffff',
+            },
+        });
+
+        /* active route: casing + color line, google-style */
+        map.addSource('route', { type: 'geojson', data: emptyGeo });
+        map.addLayer({
+            id: 'route-casing', type: 'line', source: 'route',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.85 },
+        });
+        map.addLayer({
+            id: 'route-line', type: 'line', source: 'route',
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': ['get', 'color'], 'line-width': 4.5 },
+        });
+
+        /* stops of the active route, endpoints emphasised */
+        map.addSource('route-stops', { type: 'geojson', data: emptyGeo });
+        map.addLayer({
+            id: 'route-stops-circle', type: 'circle', source: 'route-stops',
+            paint: {
+                'circle-radius': ['match', ['get', 'end'], 'yes', 8, 5.5],
+                'circle-color': ['get', 'color'],
+                'circle-opacity': ['match', ['get', 'end'], 'yes', 1, 0.92],
+                'circle-stroke-width': 2.5,
+                'circle-stroke-color': '#ffffff',
+            },
+        });
+        map.addLayer({
+            id: 'route-stops-labels', type: 'symbol', source: 'route-stops',
+            layout: {
+                'text-field': ['get', 'name'],
+                'text-size': 11,
+                'text-offset': [0, 1.1],
+                'text-anchor': 'top',
+                'text-optional': true,
+            },
+            paint: {
+                'text-color': '#171717',
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.6,
+            },
+        });
+
+        /* parking locations */
+        map.addSource('parkings', { type: 'geojson', data: emptyGeo });
+        map.addLayer({
+            id: 'parkings-circle', type: 'circle', source: 'parkings',
+            layout: { visibility: 'none' },
+            paint: {
+                'circle-radius': 11,
+                'circle-color': '#ffffff',
+                'circle-stroke-width': 2,
+                'circle-stroke-color': CRIMSON,
+            },
+        });
+        map.addLayer({
+            id: 'parkings-p', type: 'symbol', source: 'parkings',
+            layout: { visibility: 'none', 'text-field': 'P', 'text-size': 12, 'text-font': ['Noto Sans Bold'] },
+            paint: { 'text-color': CRIMSON },
+        });
+
+        /* stop name popup on click, google-style */
+        map.on('click', 'stops-circle', function (e) {
+            var f = e.features[0];
+            new maplibregl.Popup({ closeButton: false, offset: 10, className: 'xp-map-pop' })
+                .setLngLat(f.geometry.coordinates)
+                .setHTML('<strong>' + escapeHtml(f.properties.name) + '</strong>')
+                .addTo(map);
+        });
+        map.on('mouseenter', 'stops-circle', function () { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'stops-circle', function () { map.getCanvas().style.cursor = ''; });
+
+        /* parking popup with public fee table */
+        map.on('click', 'parkings-circle', function (e) {
+            var f = e.features[0];
+            var p = f.properties;
+            var fees = [];
+            try { fees = JSON.parse(p.fees || '[]'); } catch (err) {}
+            var rows = fees.map(function (fee) {
+                return '<tr><td>' + escapeHtml(fee.title) + (fee.subtitle ? ' <span style="color:#6b6f73">(' + escapeHtml(fee.subtitle) + ')</span>' : '') + '</td><td>Rs ' + escapeHtml(fee.price_rs) + '</td></tr>';
+            }).join('');
+            var html = '<div class="xp-park-pop">' +
+                '<h4>' + escapeHtml(p.name) + '</h4>' +
+                (p.verified === 'yes' ? '<span class="xp-park-verified">Hitee verified</span>' : '') +
+                (p.location ? '<div class="xp-park-loc">' + escapeHtml(p.location) + '</div>' : '') +
+                '<div class="xp-park-meta">' + (p.capacity && p.capacity !== '0' ? '<span>Capacity ' + escapeHtml(p.capacity) + '</span>' : '') + '</div>' +
+                (rows ? '<table>' + rows + '</table>' : '') +
+            '</div>';
+            new maplibregl.Popup({ maxWidth: '280px', offset: 14 })
+                .setLngLat(f.geometry.coordinates)
+                .setHTML(html)
+                .addTo(map);
+        });
+        map.on('mouseenter', 'parkings-circle', function () { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'parkings-circle', function () { map.getCanvas().style.cursor = ''; });
+
+        state.styleReady = true;
+        if (state.data) plotStops(false);
+    });
+
+    function dimStops(dimmed) {
+        if (!state.styleReady) return;
+        map.setPaintProperty('stops-circle', 'circle-opacity', dimmed ? 0.14 : 0.9);
+        map.setPaintProperty('stops-circle', 'circle-radius', dimmed ? 3.5 : 4.5);
+    }
+
+    function plotStops(dimmed) {
+        if (!state.styleReady || !state.data) return;
+        var features = state.data.stops.map(function (stop) {
+            return pointFeature(stop.latitude, stop.longitude, { name: stop.name, src: stop.source });
+        });
+        map.getSource('stops').setData({ type: 'FeatureCollection', features: features });
+        dimStops(dimmed);
     }
 
     function formatMeta(route) {
@@ -295,23 +428,19 @@
         });
     }
 
-    function plotStops(dimmed) {
-        state.stopsLayer.clearLayers();
-        if (!state.data) return;
-        state.data.stops.forEach(function (stop) {
-            var base = stop.source === 'hitee' ? OWN_STOP_STYLE : COMMUNITY_STOP_STYLE;
-            var style = dimmed
-                ? Object.assign({}, base, { fillOpacity: 0.16, opacity: 0.2, radius: 4 })
-                : base;
-            var marker = L.circleMarker([stop.latitude, stop.longitude], Object.assign({ renderer: canvasRenderer }, style));
-            marker.bindTooltip(escapeHtml(stop.name), { direction: 'top', offset: [0, -6] });
-            marker.addTo(state.stopsLayer);
-        });
-    }
-
     function setBusyDetail() {
         document.getElementById('xpDetailName').textContent = 'Loading';
         document.getElementById('xpTimeline').innerHTML = '<div class="xp-loading" style="height:180px"><div class="xp-spinner"></div></div>';
+    }
+
+    function directionStopsFor(route, code) {
+        var dir = null;
+        route.directions.forEach(function (d) { if (d.direction_code === code) dir = d; });
+        return (dir && dir.stops) || [];
+    }
+
+    function directionStops(code) {
+        return directionStopsFor(state.activeRoute, code);
     }
 
     function openRoute(routeId) {
@@ -321,7 +450,7 @@
         document.querySelector('.xp-side-head').style.display = 'none';
         document.getElementById('xpDetailView').style.display = 'flex';
         setBusyDetail();
-        plotStops(true);
+        dimStops(true);
 
         fetch('{{ url('/explore/route') }}/' + type + '/' + encodeURIComponent(rawId), { headers: { 'Accept': 'application/json' } })
             .then(function (response) {
@@ -342,31 +471,18 @@
         document.querySelector('.xp-side-head').style.display = '';
         document.getElementById('xpDetailView').style.display = 'none';
         state.activeRoute = null;
-        clearRouteLayers();
-        plotStops(false);
-    }
-
-    function clearRouteLayers() {
-        if (state.routeLayer) { map.removeLayer(state.routeLayer); state.routeLayer = null; }
-        if (state.routeStopLayer) { map.removeLayer(state.routeStopLayer); state.routeStopLayer = null; }
-        if (state.highlightMarker) { map.removeLayer(state.highlightMarker); state.highlightMarker = null; }
-    }
-
-    function directionStopsFor(route, directionCode) {
-        var stops = (route.stops || []).slice().sort(function (a, b) { return a.order - b.order; });
-        var filtered = stops.filter(function (stop) {
-            return !Array.isArray(stop.preview_direction) || stop.preview_direction.length === 0 || stop.preview_direction.includes(directionCode);
-        });
-        return filtered.length ? filtered : stops;
-    }
-
-    function directionStops(directionCode) {
-        return directionStopsFor(state.activeRoute, directionCode);
+        if (state.styleReady) {
+            map.getSource('route').setData(emptyGeo);
+            map.getSource('route-stops').setData(emptyGeo);
+        }
+        dimStops(false);
     }
 
     function renderDetail() {
         var route = state.activeRoute;
-        var color = '#' + (route.color || '6060FF');
+        if (!route) return;
+        var color = '#' + (route.color || 'A51C30').replace(/^#/, '');
+
         var direction = null;
         route.directions.forEach(function (d) { if (d.direction_code === state.activeDirection) direction = d; });
         if (!direction) direction = route.directions[0];
@@ -416,56 +532,63 @@
         timeline.querySelectorAll('.xp-stop').forEach(function (row) {
             row.addEventListener('click', function () {
                 var lat = parseFloat(row.dataset.lat), lng = parseFloat(row.dataset.lng);
-                map.flyTo([lat, lng], Math.max(map.getZoom(), 16), { duration: 0.6 });
-                pulse(lat, lng, color);
+                map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
+                pulse(lat, lng);
             });
         });
 
         plotRoute(direction, stops, color);
     }
 
-    function pulse(lat, lng, color) {
-        if (state.highlightMarker) map.removeLayer(state.highlightMarker);
-        state.highlightMarker = L.circleMarker([lat, lng], { radius: 12, weight: 3, color: color, fill: false, className: 'xp-pulse' }).addTo(map);
+    function pulse(lat, lng) {
+        if (state.pulseMarker) state.pulseMarker.remove();
+        var el = document.createElement('div');
+        el.className = 'xp-pulse-dot';
+        el.style.cssText = 'width:26px;height:26px;border-radius:50%;border:3px solid ' + CRIMSON + ';box-sizing:border-box;';
+        el.classList.add('xp-pulse');
+        state.pulseMarker = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
         setTimeout(function () {
-            if (state.highlightMarker) { map.removeLayer(state.highlightMarker); state.highlightMarker = null; }
-        }, 2600);
+            if (state.pulseMarker) { state.pulseMarker.remove(); state.pulseMarker = null; }
+        }, 2400);
     }
 
     function plotRoute(direction, stops, color) {
-        clearRouteLayers();
-        state.routeLayer = L.layerGroup().addTo(map);
-        state.routeStopLayer = L.layerGroup().addTo(map);
+        if (!state.styleReady) return;
 
-        var latLngs = (direction.geometry || []).map(function (coord) { return [coord[1], coord[0]]; });
-        if (latLngs.length >= 2) {
-            L.polyline(latLngs, { color: '#ffffff', weight: 8, opacity: 0.85, lineJoin: 'round', lineCap: 'round' }).addTo(state.routeLayer);
-            L.polyline(latLngs, { color: color, weight: 4.5, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(state.routeLayer);
+        var coords = (direction.geometry || []).map(function (c) { return [c[0], c[1]]; });
+        if (coords.length >= 2) {
+            map.getSource('route').setData({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: coords },
+                properties: { color: color },
+            });
+        } else {
+            map.getSource('route').setData(emptyGeo);
         }
 
-        var bounds = [];
-        stops.forEach(function (stop, index) {
-            var isEnd = index === 0 || index === stops.length - 1;
-            L.circleMarker([stop.latitude, stop.longitude], {
-                radius: isEnd ? 8 : 5.5,
-                weight: 2.5,
-                color: '#ffffff',
-                fillColor: color,
-                fillOpacity: isEnd ? 1 : 0.92,
-            }).bindTooltip(escapeHtml(stop.name), { direction: 'top', offset: [0, -8] }).addTo(state.routeStopLayer);
-            bounds.push([stop.latitude, stop.longitude]);
+        var stopFeatures = stops.map(function (stop, index) {
+            return pointFeature(stop.latitude, stop.longitude, {
+                name: stop.name,
+                color: color,
+                end: (index === 0 || index === stops.length - 1) ? 'yes' : 'no',
+            });
         });
-        latLngs.forEach(function (ll) { bounds.push(ll); });
-        if (bounds.length) map.flyToBounds(bounds, { padding: [40, 40], duration: 0.7 });
+        map.getSource('route-stops').setData({ type: 'FeatureCollection', features: stopFeatures });
+
+        var all = coords.concat(stopFeatures.map(function (f) { return f.geometry.coordinates; }));
+        if (all.length) {
+            var bounds = all.reduce(function (b, c) { return b.extend(c); }, new maplibregl.LngLatBounds(all[0], all[0]));
+            map.fitBounds(bounds, { padding: { top: 50, bottom: 50, left: 60, right: 60 }, duration: 700 });
+        }
     }
 
-    /* live buses */
-    var busIcon = L.divIcon({
-        className: '',
-        html: '<div class="xp-bus-marker"><svg viewBox="0 0 24 24"><path d="M4 16a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2H7v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2Zm3-9a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H7Zm-1 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm12 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg></div>',
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
-    });
+    /* live buses: few markers, so rich HTML elements are cheap */
+    function busElement() {
+        var el = document.createElement('div');
+        el.className = 'xp-bus-marker';
+        el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 16a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v2a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-2H7v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2Zm3-9a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H7Zm-1 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm12 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>';
+        return el;
+    }
 
     function refreshBuses() {
         fetch('{{ route('explore.buses') }}', { headers: { 'Accept': 'application/json' } })
@@ -475,24 +598,68 @@
                 var seen = {};
                 data.buses.forEach(function (bus) {
                     seen[bus.id] = true;
-                    var label = escapeHtml(bus.name || bus.bus_number || 'Bus');
+                    var label = escapeHtml(bus.name || bus.bus_number || 'Bus') + ' (live)';
                     if (state.busMarkers[bus.id]) {
-                        state.busMarkers[bus.id].setLatLng([bus.latitude, bus.longitude]);
+                        state.busMarkers[bus.id].setLngLat([bus.longitude, bus.latitude]);
                     } else {
-                        state.busMarkers[bus.id] = L.marker([bus.latitude, bus.longitude], { icon: busIcon })
-                            .bindTooltip(label + ' (live)', { direction: 'top', offset: [0, -14] })
-                            .addTo(state.busLayer);
+                        var marker = new maplibregl.Marker({ element: busElement() })
+                            .setLngLat([bus.longitude, bus.latitude])
+                            .addTo(map);
+                        marker.getElement().title = label;
+                        state.busMarkers[bus.id] = marker;
                     }
                 });
                 Object.keys(state.busMarkers).forEach(function (id) {
                     if (!seen[id]) {
-                        state.busLayer.removeLayer(state.busMarkers[id]);
+                        state.busMarkers[id].remove();
                         delete state.busMarkers[id];
                     }
                 });
             })
             .catch(function () {});
     }
+
+    /* parking layer: lazy-loaded once, then visibility-toggled */
+    var parkingState = { loaded: false, visible: false };
+    var parkingToggle = document.getElementById('xpParkingToggle');
+
+    function setParkingVisible(visible) {
+        parkingState.visible = visible;
+        parkingToggle.classList.toggle('active', visible);
+        parkingToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+        if (!state.styleReady) return;
+        var v = visible ? 'visible' : 'none';
+        map.setLayoutProperty('parkings-circle', 'visibility', v);
+        map.setLayoutProperty('parkings-p', 'visibility', v);
+    }
+
+    parkingToggle.addEventListener('click', function () {
+        if (!parkingState.loaded) {
+            parkingToggle.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Parking';
+            fetch('{{ route('explore.parkings') }}', { headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+                .then(function (data) {
+                    parkingState.loaded = true;
+                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking (' + data.parkings.length + ')';
+                    var features = data.parkings.map(function (p) {
+                        return pointFeature(p.latitude, p.longitude, {
+                            name: p.name, location: p.location, capacity: String(p.capacity || ''),
+                            verified: p.verified ? 'yes' : 'no', fees: JSON.stringify(p.fees || []),
+                        });
+                    });
+                    var apply = function () {
+                        map.getSource('parkings').setData({ type: 'FeatureCollection', features: features });
+                        setParkingVisible(true);
+                    };
+                    if (state.styleReady) apply(); else map.once('load', apply);
+                })
+                .catch(function () {
+                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking';
+                });
+            return;
+        }
+        setParkingVisible(!parkingState.visible);
+    });
 
     /* init */
     fetch('{{ route('explore.data') }}', { headers: { 'Accept': 'application/json' } })
@@ -522,63 +689,6 @@
         });
     });
     document.getElementById('xpBack').addEventListener('click', closeRoute);
-
-    /* Parking layer: loaded once on first toggle, then shown/hidden. */
-    var parkingState = { loaded: false, visible: false, layer: L.layerGroup() };
-    var parkingToggle = document.getElementById('xpParkingToggle');
-
-    function parkingPopupHtml(p) {
-        var rows = (p.fees || []).map(function (f) {
-            return '<tr><td>' + escapeHtml(f.title) + (f.subtitle ? ' <span style="color:#6b6f73">(' + escapeHtml(f.subtitle) + ')</span>' : '') + '</td><td>Rs ' + escapeHtml(f.price_rs) + '</td></tr>';
-        }).join('');
-        return '<div class="xp-park-pop">' +
-            '<h4>' + escapeHtml(p.name) + '</h4>' +
-            (p.verified ? '<span class="xp-park-verified">Hitee verified</span>' : '') +
-            (p.location ? '<div class="xp-park-loc">' + escapeHtml(p.location) + '</div>' : '') +
-            '<div class="xp-park-meta">' + (p.capacity ? '<span>Capacity ' + escapeHtml(p.capacity) + '</span>' : '') + '</div>' +
-            (rows ? '<table>' + rows + '</table>' : '') +
-        '</div>';
-    }
-
-    function plotParkings(parkings) {
-        parkingState.layer.clearLayers();
-        parkings.forEach(function (p) {
-            var icon = L.divIcon({ className: '', html: '<div class="xp-park-marker">P</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
-            L.marker([p.latitude, p.longitude], { icon: icon })
-                .bindPopup(parkingPopupHtml(p), { maxWidth: 280 })
-                .addTo(parkingState.layer);
-        });
-    }
-
-    function setParkingVisible(visible) {
-        parkingState.visible = visible;
-        parkingToggle.classList.toggle('active', visible);
-        parkingToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
-        if (visible) {
-            parkingState.layer.addTo(map);
-        } else {
-            map.removeLayer(parkingState.layer);
-        }
-    }
-
-    parkingToggle.addEventListener('click', function () {
-        if (!parkingState.loaded) {
-            parkingToggle.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Parking';
-            fetch('{{ route('explore.parkings') }}', { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-                .then(function (data) {
-                    parkingState.loaded = true;
-                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking (' + data.parkings.length + ')';
-                    plotParkings(data.parkings);
-                    setParkingVisible(true);
-                })
-                .catch(function () {
-                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking';
-                });
-            return;
-        }
-        setParkingVisible(!parkingState.visible);
-    });
 })();
 </script>
 
