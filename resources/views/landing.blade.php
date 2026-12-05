@@ -7,6 +7,7 @@
     <meta name="description" content="Secure, connected fare collection infrastructure for Nepal's public transport. Live transit map, NFC tap-to-ride, operator dashboards and data-driven mobility.">
     <link rel="canonical" href="{{ url('/') }}">
     <meta name="robots" content="index, follow">
+    <meta name="keywords" content="automated fare collection nepal, hitee card, cashless bus payment kathmandu, NFC transit card nepal, mobility infrastructure">
     <meta name="theme-color" content="#fafaf9">
 
     <meta property="og:type" content="website">
@@ -14,11 +15,11 @@
     <meta property="og:title" content="Hitee - Automated Fare Collection &amp; Mobility Infrastructure for Nepal">
     <meta property="og:description" content="Secure, connected fare collection infrastructure with a live public transit map anyone can use.">
     <meta property="og:url" content="{{ url('/') }}">
-    <meta property="og:image" content="{{ asset('assets/img/landing/card-entry.webp') }}">
+    <meta property="og:image" content="{{ asset('assets/img/landing/og-landing.png') }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Hitee - Mobility Infrastructure for Nepal">
     <meta name="twitter:description" content="Automated fare collection, live transit data and cashless travel across Nepal.">
-    <meta name="twitter:image" content="{{ asset('assets/img/landing/card-entry.webp') }}">
+    <meta name="twitter:image" content="{{ asset('assets/img/landing/og-landing.png') }}">
 
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">

@@ -8,6 +8,17 @@
     <meta name="robots" content="index, follow">
     <meta name="color-scheme" content="light">
     <link rel="canonical" href="{{ url('/explore') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Hitee">
+    <meta property="og:title" content="Live Transit Map - Every Route, Every Stop, Buses in Real Time">
+    <meta property="og:description" content="Explore Nepal's transit network live: 230+ stops, road-accurate routes, live bus positions and parking across Kathmandu Valley and eastern Nepal. Free, no account needed.">
+    <meta property="og:url" content="{{ url('/explore') }}">
+    <meta property="og:image" content="{{ asset('assets/img/landing/og-explore.png') }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Live Transit Map - Hitee">
+    <meta name="twitter:description" content="Every route, every stop, buses moving in real time across Nepal. Free without an account.">
+    <meta name="twitter:image" content="{{ asset('assets/img/landing/og-explore.png') }}">
+    <meta name="keywords" content="nepal bus map, kathmandu bus routes, live bus tracking nepal, transit map kathmandu, hitee">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
 
@@ -169,13 +180,13 @@
         /* guest nudge */
         .xp-nudge { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, calc(100% + 40px)); z-index: 1200; width: min(480px, calc(100vw - 32px)); background: var(--raise); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 64px -16px rgba(29,30,30,0.28); padding: 22px 22px 18px; transition: transform 0.5s cubic-bezier(0.16,1,0.3,1); }
         .xp-nudge.show { transform: translate(-50%, 0); }
-        .xp-nudge h3 { font-size: 1.06rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 6px; }
+        .xp-nudge h3 { padding-right: 30px; font-size: 1.06rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 6px; }
         .xp-nudge p { font-size: 0.9rem; color: var(--ink-mute); margin-bottom: 16px; }
         .xp-nudge-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .xp-nudge-later { background: none; border: none; font-family: inherit; font-size: 0.85rem; color: var(--ink-mute); cursor: pointer; padding: 8px 4px; margin-left: auto; }
         .xp-nudge-later:hover { color: var(--ink); }
-        .xp-nudge-close { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 1.2rem; color: var(--ink-mute); cursor: pointer; padding: 4px; }
-        .xp-nudge-close:hover { color: var(--ink); }
+        .xp-nudge-close { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: none; border: none; font-size: 1.2rem; color: var(--ink-mute); cursor: pointer; padding: 4px; }
+        .xp-nudge-close:hover { color: var(--ink); background: var(--tint); }
         .xp-nudge .xp-signin-link { font-size: 0.88rem; font-weight: 550; color: var(--ink-soft); text-decoration: none; padding: 8px 6px; }
         @media (prefers-reduced-motion: reduce) { .xp-nudge { transition: none; } }
 
@@ -550,7 +561,7 @@
     function renderDetail() {
         var route = state.activeRoute;
         if (!route) return;
-        var color = '#' + (route.color || 'A51C30').replace(/^#/, '');
+        var color = '#A51C30';
 
         var direction = null;
         route.directions.forEach(function (d) { if (d.direction_code === state.activeDirection) direction = d; });

@@ -57,6 +57,18 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 // Public transit network explorer. The data endpoints intentionally reuse
 // TransitMapController: their payloads are public-safe geography only.
 Route::get('/explore', [ExploreController::class, 'index'])->name('explore');
+Route::get('/sitemap.xml', function () {
+    $urls = [
+        ['loc' => url('/'), 'priority' => '1.0', 'freq' => 'weekly'],
+        ['loc' => url('/explore'), 'priority' => '0.9', 'freq' => 'daily'],
+    ];
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+    foreach ($urls as $u) {
+        $xml .= '<url><loc>' . $u['loc'] . '</loc><changefreq>' . $u['freq'] . '</changefreq><priority>' . $u['priority'] . '</priority></url>';
+    }
+    $xml .= '</urlset>';
+    return response($xml, 200, ['Content-Type' => 'application/xml']);
+})->name('sitemap');
 Route::middleware(['throttle:60,1'])->group(function () {
     Route::get('/explore/data', [TransitMapController::class, 'data'])->name('explore.data');
     Route::get('/explore/route/{type}/{id}', [TransitMapController::class, 'route'])->name('explore.route');
