@@ -144,12 +144,25 @@
         .xp-loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-mute); font-size: 0.9rem; flex-direction: column; gap: 10px; }
         .xp-spinner { width: 22px; height: 22px; border: 2.5px solid var(--line); border-top-color: var(--crimson); border-radius: 50%; animation: xpSpin 0.8s linear infinite; }
         @keyframes xpSpin { to { transform: rotate(360deg); } }
+        .xp-mode { display: flex; background: var(--tint); border-radius: 10px; padding: 3px; margin-top: 10px; }
+        .xp-mode-btn { flex: 1; border: none; background: transparent; border-radius: 8px; padding: 8px 8px; font-size: 0.84rem; font-weight: 600; font-family: 'Outfit', system-ui, sans-serif; color: var(--ink-soft); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s, color 0.15s; }
+        .xp-mode-btn.active { background: var(--raise); color: var(--crimson); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .xp-mode-btn i { font-size: 1rem; }
+        .xp-park-row { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; cursor: pointer; background: var(--raise); transition: border-color 0.15s, transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.2s; }
+        .xp-park-row:hover { border-color: var(--crimson); transform: translateY(-1px); box-shadow: 0 8px 20px -10px rgba(23,23,23,0.2); }
+        .xp-park-row img { width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex-shrink: 0; background: var(--tint); }
+        .xp-park-row-body { flex: 1; min-width: 0; }
+        .xp-park-row-name { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .xp-park-row-loc { font-size: 0.76rem; color: var(--ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .xp-park-verified-badge { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--crimson); background: #FDF0F2; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+        .xp-park-unverified-badge { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-mute); background: var(--tint); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+        .xp-park-pop .xp-park-img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; margin-bottom: 8px; display: block; background: #f1f0ee; }
         .xp-stop-results { margin-bottom: 10px; }
         .xp-stop-hit { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; background: var(--raise); transition: border-color 0.15s, transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.2s; }
-        .xp-stop-hit:hover { border-color: #1a73e8; transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(23,23,23,0.2); }
-        .xp-stop-hit-dot { width: 10px; height: 10px; border-radius: 50%; background: #1a73e8; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #1a73e8; flex-shrink: 0; }
+        .xp-stop-hit:hover { border-color: #A51C30; transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(23,23,23,0.2); }
+        .xp-stop-hit-dot { width: 10px; height: 10px; border-radius: 50%; background: #A51C30; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #A51C30; flex-shrink: 0; }
         .xp-stop-hit-name { font-size: 0.86rem; font-weight: 550; color: var(--ink); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .xp-stop-hit i { color: #1a73e8; font-size: 1rem; }
+        .xp-stop-hit i { color: #A51C30; font-size: 1rem; }
         .xp-empty { text-align: center; color: var(--ink-mute); font-size: 0.85rem; padding: 32px 16px; }
 
         /* guest nudge */
@@ -185,11 +198,14 @@
                 <i class="bx bx-search"></i>
                 <input type="text" id="xpSearch" placeholder="Search routes or stops" autocomplete="off">
             </div>
-            <div class="xp-chips">
-                <button class="xp-chip active" data-filter="all">All routes</button>
-                <button class="xp-chip" data-filter="hitee">Hitee</button>
-                <button class="xp-chip" data-filter="community">Community</button>
-                <button class="xp-chip xp-chip-parking" id="xpParkingToggle" aria-pressed="false"><i class="bx bxs-parking"></i> Parking</button>
+            <div class="xp-mode" role="tablist">
+                <button class="xp-mode-btn active" id="xpModeRoutes" role="tab" aria-selected="true"><i class="bx bx-transfer-alt"></i> Routes</button>
+                <button class="xp-mode-btn" id="xpModeParking" role="tab" aria-selected="false"><i class="bx bxs-parking"></i> Parking</button>
+            </div>
+            <div class="xp-chips" id="xpParkFilters" style="display:none">
+                <button class="xp-chip active" data-park="all">All</button>
+                <button class="xp-chip" data-park="verified">Hitee verified</button>
+                <button class="xp-chip" data-park="unverified">Unverified</button>
             </div>
         </div>
 
@@ -277,7 +293,7 @@
             id: 'stops-circle', type: 'circle', source: 'stops',
             paint: {
                 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 3.6, 14, 5.5, 16, 7.5, 18, 9],
-                'circle-color': ['match', ['get', 'src'], 'hitee', '#0b3d91', '#1a73e8'],
+                'circle-color': ['match', ['get', 'src'], 'hitee', '#7D1424', '#A51C30'],
                 'circle-opacity': 0.92,
                 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 14, 1.8, 17, 2.4],
                 'circle-stroke-color': '#ffffff',
@@ -296,7 +312,7 @@
                 'text-max-width': 9,
             },
             paint: {
-                'text-color': '#0b3d91',
+                'text-color': '#7D1424',
                 'text-halo-color': '#ffffff',
                 'text-halo-width': 1.5,
                 'text-opacity': ['interpolate', ['linear'], ['zoom'], 14.2, 0, 14.8, 1],
@@ -321,21 +337,22 @@
         map.addLayer({
             id: 'route-stops-circle', type: 'circle', source: 'route-stops',
             paint: {
-                'circle-radius': ['match', ['get', 'end'], 'yes', 8, 5.5],
-                'circle-color': ['get', 'color'],
-                'circle-opacity': ['match', ['get', 'end'], 'yes', 1, 0.92],
-                'circle-stroke-width': 2.5,
-                'circle-stroke-color': '#ffffff',
+                'circle-radius': ['match', ['get', 'end'], 'yes', 8.5, 6],
+                'circle-color': ['match', ['get', 'end'], 'yes', ['get', 'color'], '#ffffff'],
+                'circle-opacity': 1,
+                'circle-stroke-width': ['match', ['get', 'end'], 'yes', 2.5, 3],
+                'circle-stroke-color': ['get', 'color'],
             },
         });
         map.addLayer({
             id: 'route-stops-labels', type: 'symbol', source: 'route-stops',
             layout: {
                 'text-field': ['get', 'name'],
-                'text-size': 11,
+                'text-size': 11.5,
                 'text-offset': [0, 1.1],
                 'text-anchor': 'top',
                 'text-optional': true,
+                'text-font': ['Noto Sans Regular'],
             },
             paint: {
                 'text-color': '#171717',
@@ -351,15 +368,15 @@
             layout: { visibility: 'none' },
             paint: {
                 'circle-radius': 11,
-                'circle-color': '#ffffff',
+                'circle-color': ['match', ['get', 'verified'], 'yes', CRIMSON, '#ffffff'],
                 'circle-stroke-width': 2,
-                'circle-stroke-color': CRIMSON,
+                'circle-stroke-color': ['match', ['get', 'verified'], 'yes', CRIMSON, '#8a8f94'],
             },
         });
         map.addLayer({
             id: 'parkings-p', type: 'symbol', source: 'parkings',
             layout: { visibility: 'none', 'text-field': 'P', 'text-size': 12, 'text-font': ['Noto Sans Bold'] },
-            paint: { 'text-color': CRIMSON },
+            paint: { 'text-color': ['match', ['get', 'verified'], 'yes', '#ffffff', '#8a8f94'] },
         });
 
         /* stop name popup on click, google-style */
@@ -383,6 +400,7 @@
                 return '<tr><td>' + escapeHtml(fee.title) + (fee.subtitle ? ' <span style="color:#6b6f73">(' + escapeHtml(fee.subtitle) + ')</span>' : '') + '</td><td>Rs ' + escapeHtml(fee.price_rs) + '</td></tr>';
             }).join('');
             var html = '<div class="xp-park-pop">' +
+                (p.image ? '<img class="xp-park-img" src="' + escapeHtml(p.image) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
                 '<h4>' + escapeHtml(p.name) + '</h4>' +
                 (p.verified === 'yes' ? '<span class="xp-park-verified">Hitee verified</span>' : '') +
                 (p.location ? '<div class="xp-park-loc">' + escapeHtml(p.location) + '</div>' : '') +
@@ -433,7 +451,6 @@
         var container = document.getElementById('xpListView');
         var query = state.search.trim().toLowerCase();
         var routes = state.data.routes.filter(function (route) {
-            if (state.filter !== 'all' && route.source !== state.filter) return false;
             if (query && !route.name.toLowerCase().includes(query) && !(route.operator || '').toLowerCase().includes(query)) return false;
             return true;
         });
@@ -456,15 +473,11 @@
             : '';
 
         container.innerHTML = stopHtml + routes.map(function (route) {
-            var badge = route.source === 'hitee'
-                ? '<span class="xp-badge xp-badge-hitee">Hitee</span>'
-                : '<span class="xp-badge xp-badge-community">Community</span>';
             return '<div class="xp-card" data-route-id="' + escapeHtml(route.id) + '">' +
-                '<div class="xp-card-color" style="background:#' + escapeHtml(route.color) + '"></div>' +
                 '<div class="xp-card-body">' +
                     '<div class="xp-card-title">' + escapeHtml(route.name) + '</div>' +
                     '<div class="xp-card-meta">' + formatMeta(route) + '</div>' +
-                    '<div class="xp-card-meta">' + badge + (route.operator && route.source !== 'hitee' ? '<span>' + escapeHtml(route.operator) + '</span>' : '') + '</div>' +
+                    (route.operator ? '<div class="xp-card-meta"><span>' + escapeHtml(route.operator) + '</span></div>' : '') +
                 '</div>' +
             '</div>';
         }).join('');
@@ -673,47 +686,143 @@
             .catch(function () {});
     }
 
-    /* parking layer: lazy-loaded once, then visibility-toggled */
-    var parkingState = { loaded: false, visible: false };
-    var parkingToggle = document.getElementById('xpParkingToggle');
+    /* Modes: routes and parking never share the map at once. */
+    var parkingState = { loaded: false, visible: false, parkings: [], filter: 'all' };
+    var mode = 'routes';
+    var modeRoutesBtn = document.getElementById('xpModeRoutes');
+    var modeParkingBtn = document.getElementById('xpModeParking');
 
-    function setParkingVisible(visible) {
-        parkingState.visible = visible;
-        parkingToggle.classList.toggle('active', visible);
-        parkingToggle.setAttribute('aria-pressed', visible ? 'true' : 'false');
+    function parkingVisibleSet(visible) {
         if (!state.styleReady) return;
         var v = visible ? 'visible' : 'none';
         map.setLayoutProperty('parkings-circle', 'visibility', v);
         map.setLayoutProperty('parkings-p', 'visibility', v);
     }
 
-    parkingToggle.addEventListener('click', function () {
-        if (!parkingState.loaded) {
-            parkingToggle.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Parking';
-            fetch('{{ route('explore.parkings') }}', { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-                .then(function (data) {
-                    parkingState.loaded = true;
-                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking (' + data.parkings.length + ')';
-                    var features = data.parkings.map(function (p) {
-                        return pointFeature(p.latitude, p.longitude, {
-                            name: p.name, location: p.location, capacity: String(p.capacity || ''),
-                            verified: p.verified ? 'yes' : 'no', fees: JSON.stringify(p.fees || []),
-                        });
-                    });
-                    var apply = function () {
-                        map.getSource('parkings').setData({ type: 'FeatureCollection', features: features });
-                        setParkingVisible(true);
-                    };
-                    if (state.styleReady) apply(); else map.once('load', apply);
-                })
-                .catch(function () {
-                    parkingToggle.innerHTML = '<i class="bx bxs-parking"></i> Parking';
-                });
+    function stopsVisibleSet(visible) {
+        if (!state.styleReady) return;
+        var v = visible ? 'visible' : 'none';
+        map.setLayoutProperty('stops-circle', 'visibility', v);
+        map.setLayoutProperty('stops-labels', 'visibility', v);
+    }
+
+    function applyParkFilter() {
+        if (!state.styleReady) return;
+        var f = parkingState.filter === 'all'
+            ? ['has', 'name']
+            : ['==', ['get', 'verified'], parkingState.filter === 'verified' ? 'yes' : 'no'];
+        map.setFilter('parkings-circle', f);
+        map.setFilter('parkings-p', f);
+    }
+
+    function renderParkingList() {
+        var container = document.getElementById('xpListView');
+        var rows = parkingState.parkings.filter(function (p) {
+            if (parkingState.filter !== 'all' && (p.verified ? 'verified' : 'unverified') !== parkingState.filter) return false;
+            var q = state.search.trim().toLowerCase();
+            if (q && !p.name.toLowerCase().includes(q) && !(p.location || '').toLowerCase().includes(q)) return false;
+            return true;
+        });
+        if (!rows.length) {
+            container.innerHTML = '<div class="xp-empty">No parking locations match.</div>';
             return;
         }
-        setParkingVisible(!parkingState.visible);
+        container.innerHTML = rows.map(function (p) {
+            var badge = p.verified
+                ? '<span class="xp-park-verified-badge">Verified</span>'
+                : '<span class="xp-park-unverified-badge">Unverified</span>';
+            return '<div class="xp-park-row" data-lat="' + p.latitude + '" data-lng="' + p.longitude + '" data-pid="' + p.id + '">' +
+                (p.image ? '<img src="' + escapeHtml(p.image) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+                '<div class="xp-park-row-body">' +
+                    '<div class="xp-park-row-name">' + escapeHtml(p.name) + '</div>' +
+                    '<div class="xp-park-row-loc">' + escapeHtml(p.location || '') + '</div>' +
+                '</div>' + badge +
+            '</div>';
+        }).join('');
+        container.querySelectorAll('.xp-park-row').forEach(function (row) {
+            row.addEventListener('click', function () {
+                var lat = parseFloat(row.dataset.lat), lng = parseFloat(row.dataset.lng);
+                map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 });
+                pulse(lat, lng);
+                if (window.xpNudgeEngage) window.xpNudgeEngage();
+            });
+        });
+    }
+
+    function setMode(next) {
+        if (mode === next) return;
+        mode = next;
+        var parking = mode === 'parking';
+        modeRoutesBtn.classList.toggle('active', !parking);
+        modeParkingBtn.classList.toggle('active', parking);
+        modeRoutesBtn.setAttribute('aria-selected', parking ? 'false' : 'true');
+        modeParkingBtn.setAttribute('aria-selected', parking ? 'true' : 'false');
+        document.getElementById('xpParkFilters').style.display = parking ? 'flex' : 'none';
+        document.getElementById('xpSearch').placeholder = parking ? 'Search parking locations' : 'Search routes or stops';
+
+        if (parking) {
+            closeRoute();
+            stopsVisibleSet(false);
+            if (parkingState.loaded) {
+                parkingVisibleSet(true);
+                applyParkFilter();
+                renderParkingList();
+            } else {
+                loadParkings();
+            }
+        } else {
+            parkingVisibleSet(false);
+            stopsVisibleSet(true);
+            if (state.data) renderList();
+        }
+    }
+
+    function loadParkings() {
+        document.getElementById('xpListView').innerHTML = '<div class="xp-loading"><div class="xp-spinner"></div><div>Loading parking locations</div></div>';
+        fetch('{{ route('explore.parkings') }}', { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(function (data) {
+                parkingState.loaded = true;
+                parkingState.parkings = data.parkings;
+                var features = data.parkings.map(function (p) {
+                    return pointFeature(p.latitude, p.longitude, {
+                        name: p.name, location: p.location, capacity: String(p.capacity || ''),
+                        verified: p.verified ? 'yes' : 'no', fees: JSON.stringify(p.fees || []),
+                        image: p.image || '',
+                    });
+                });
+                var apply = function () {
+                    map.getSource('parkings').setData({ type: 'FeatureCollection', features: features });
+                    parkingVisibleSet(true);
+                    applyParkFilter();
+                };
+                if (state.styleReady) apply(); else map.once('load', apply);
+                renderParkingList();
+            })
+            .catch(function () {
+                document.getElementById('xpListView').innerHTML = '<div class="xp-empty">Could not load parking locations.</div>';
+            });
+    }
+
+    modeRoutesBtn.addEventListener('click', function () { setMode('routes'); });
+    modeParkingBtn.addEventListener('click', function () { setMode('parking'); });
+
+    document.querySelectorAll('#xpParkFilters .xp-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            document.querySelectorAll('#xpParkFilters .xp-chip').forEach(function (c) { c.classList.remove('active'); });
+            chip.classList.add('active');
+            parkingState.filter = chip.dataset.park;
+            applyParkFilter();
+            renderParkingList();
+        });
     });
+
+    /* opening any route always returns the map to routes mode */
+    var origOpenRoute = openRoute;
+    openRoute = function (routeId) {
+        if (mode !== 'routes') setMode('routes');
+        origOpenRoute(routeId);
+    };
 
     /* init */
     fetch('{{ route('explore.data') }}', { headers: { 'Accept': 'application/json' } })
@@ -732,15 +841,7 @@
 
     document.getElementById('xpSearch').addEventListener('input', function (e) {
         state.search = e.target.value;
-        renderList();
-    });
-    document.querySelectorAll('.xp-chip[data-filter]').forEach(function (chip) {
-        chip.addEventListener('click', function () {
-            document.querySelectorAll('.xp-chip[data-filter]').forEach(function (c) { c.classList.remove('active'); });
-            chip.classList.add('active');
-            state.filter = chip.dataset.filter;
-            renderList();
-        });
+        if (mode === 'parking' && parkingState.loaded) renderParkingList(); else renderList();
     });
     document.getElementById('xpBack').addEventListener('click', closeRoute);
 })();
