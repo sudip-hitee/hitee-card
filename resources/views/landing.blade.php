@@ -791,10 +791,6 @@
         <div class="glass-panel p-4 p-lg-5 fade-up" style="border-radius: 40px; border-color: var(--glass-border);">
             <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-6">
-                    <div class="tc-badge mb-3" style="background: var(--mesh-1); color: var(--premium-text);">
-                        Pilot Phase
-                    </div>
-
                     <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 54px); line-height: 1.1; color: var(--premium-text); margin-bottom: 20px;">
                         {!! Hitee Mobility Pilot !!}
                     </h2>
