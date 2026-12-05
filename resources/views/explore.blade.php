@@ -43,15 +43,15 @@
             font-display: swap;
         }
         :root {
-            --ink: #171717;
-            --ink-soft: #44474a;
-            --ink-mute: #5A5A5A;
-            --paper: #FAF8F8;
-            --raise: #ffffff;
-            --tint: #f1f0ee;
-            --line: #E8E3E3;
-            --crimson: #A51C30;
-            --crimson-deep: #7D1424;
+            --ink: #ecedee;
+            --ink-soft: #c4c7ca;
+            --ink-mute: #9a9ea3;
+            --paper: #101114;
+            --raise: #1a1c1f;
+            --tint: #232529;
+            --line: #333538;
+            --crimson: #D13B51;
+            --crimson-deep: #A51C30;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         h1, h2, h3, h4, button, .xp-btn, .btn, .xp-chip, .xp-card-title, .xp-detail-title, .xp-nudge h3, .nav-links a, .nav-signin { font-family: 'Outfit', system-ui, sans-serif; }
@@ -237,7 +237,7 @@
             <div class="xp-timeline" id="xpTimeline"></div>
         </div>
 
-        <div class="xp-attrib">Stop and route data: Hitee + GaadiGuide community. Map © OpenStreetMap contributors, rendering OpenFreeMap.</div>
+        <div class="xp-attrib">Map data © OpenStreetMap contributors, rendering OpenFreeMap.</div>
     </div>
     <div id="xpMap"></div>
 </div>
@@ -266,7 +266,7 @@
 
     var map = new maplibregl.Map({
         container: 'xpMap',
-        style: 'https://tiles.openfreemap.org/styles/liberty',
+        style: 'https://tiles.openfreemap.org/styles/dark',
         center: [85.324, 27.692],
         zoom: 11.6,
         attributionControl: { compact: true },
@@ -325,8 +325,8 @@
                 'text-max-width': 9,
             },
             paint: {
-                'text-color': '#7D1424',
-                'text-halo-color': '#ffffff',
+                'text-color': '#b8bcc2',
+                'text-halo-color': 'rgba(16,17,20,0.9)',
                 'text-halo-width': 1.5,
                 'text-opacity': ['interpolate', ['linear'], ['zoom'], 14.2, 0, 14.8, 1],
             },
@@ -337,7 +337,7 @@
         map.addLayer({
             id: 'route-casing', type: 'line', source: 'route',
             layout: { 'line-join': 'round', 'line-cap': 'round' },
-            paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.85 },
+            paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.28 },
         });
         map.addLayer({
             id: 'route-line', type: 'line', source: 'route',
@@ -368,8 +368,8 @@
                 'text-font': ['Noto Sans Regular'],
             },
             paint: {
-                'text-color': '#171717',
-                'text-halo-color': '#ffffff',
+                'text-color': '#f2f3f5',
+                'text-halo-color': 'rgba(16,17,20,0.95)',
                 'text-halo-width': 1.6,
             },
         });

@@ -90,7 +90,7 @@
             --btn-primary-fg: #ffffff;
             --shadow-tint: rgba(60, 22, 25, 0.10);
         }
-        @media (prefers-color-scheme: dark) {
+        @media all {
             :root {
                 --ink: #ecedee;
                 --ink-soft: #c4c7ca;
@@ -165,7 +165,7 @@
             linear-gradient(180deg, rgba(253,240,242,0.5) 0%, transparent 45%);
             pointer-events: none; }
         .hero-grid { position: relative; z-index: 1; }
-        @media (prefers-color-scheme: dark) {
+        @media all {
             .hero::before { background:
                 radial-gradient(ellipse 90% 70% at 15% 0%, rgba(209,59,81,0.07) 0%, transparent 55%),
                 radial-gradient(ellipse 70% 60% at 90% 90%, rgba(209,59,81,0.05) 0%, transparent 60%); }
@@ -251,7 +251,7 @@
         .cap-tested { background: #e8f5e9; color: #2e7d32; }
         .cap-dev { background: var(--crimson-wash); color: var(--crimson); }
         .cap-plan { background: var(--paper-tint); color: var(--ink-mute); }
-        @media (prefers-color-scheme: dark) {
+        @media all {
             .cap-tested { background: #16301c; color: #6fd68b; }
         }
 
@@ -566,7 +566,7 @@
         <div class="foot-grid">
             <div>
                 <picture>
-                    <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="(prefers-color-scheme: dark)">
+                    <source srcset="{{ asset('assets/img/hitee/logo-mobility-white.webp') }}" media="all">
                     <img src="{{ asset('assets/img/hitee/logo-mobility.webp') }}" alt="Hitee Mobility" class="foot-logo">
                 </picture>
                 <p class="foot-tag">Automated fare collection and mobility infrastructure for Nepal's public transportation.</p>
@@ -592,7 +592,7 @@
         </div>
         <div class="foot-base">
             <span>© {{ date('Y') }} Hitee Solutions. All rights reserved.</span>
-            <span>Map data © OpenStreetMap contributors. Community route data from GaadiGuide.</span>
+            <span>Map data © OpenStreetMap contributors.</span>
         </div>
     </div>
 </footer>
