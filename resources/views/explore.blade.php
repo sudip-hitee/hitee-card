@@ -434,9 +434,9 @@
     }
 
     function directionStopsFor(route, code) {
-        var dir = null;
-        route.directions.forEach(function (d) { if (d.direction_code === code) dir = d; });
-        return (dir && dir.stops) || [];
+        /* stops are shared across directions in the payload; directions only
+           swap which geometry and endpoints are active */
+        return route.stops || [];
     }
 
     function directionStops(code) {
