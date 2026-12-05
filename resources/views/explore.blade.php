@@ -144,6 +144,12 @@
         .xp-loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-mute); font-size: 0.9rem; flex-direction: column; gap: 10px; }
         .xp-spinner { width: 22px; height: 22px; border: 2.5px solid var(--line); border-top-color: var(--crimson); border-radius: 50%; animation: xpSpin 0.8s linear infinite; }
         @keyframes xpSpin { to { transform: rotate(360deg); } }
+        .xp-stop-results { margin-bottom: 10px; }
+        .xp-stop-hit { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; background: var(--raise); transition: border-color 0.15s, transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.2s; }
+        .xp-stop-hit:hover { border-color: #1a73e8; transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(23,23,23,0.2); }
+        .xp-stop-hit-dot { width: 10px; height: 10px; border-radius: 50%; background: #1a73e8; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #1a73e8; flex-shrink: 0; }
+        .xp-stop-hit-name { font-size: 0.86rem; font-weight: 550; color: var(--ink); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .xp-stop-hit i { color: #1a73e8; font-size: 1rem; }
         .xp-empty { text-align: center; color: var(--ink-mute); font-size: 0.85rem; padding: 32px 16px; }
 
         /* guest nudge */
@@ -237,6 +243,14 @@
         attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        trackUserLocation: false,
+        showUserLocation: true,
+    }), 'top-right');
+    if (!document.body.classList.contains('xp-embedded') && !new URLSearchParams(location.search).has('embed')) {
+        map.addControl(new maplibregl.FullscreenControl({ container: document.getElementById('xpMap') }), 'top-right');
+    }
 
     var state = {
         data: null, filter: 'all', search: '',
@@ -262,11 +276,30 @@
         map.addLayer({
             id: 'stops-circle', type: 'circle', source: 'stops',
             paint: {
-                'circle-radius': 4.5,
-                'circle-color': ['match', ['get', 'src'], 'hitee', CRIMSON_DEEP, CRIMSON],
-                'circle-opacity': 0.9,
-                'circle-stroke-width': 1.5,
+                'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 12, 3.6, 14, 5.5, 16, 7.5, 18, 9],
+                'circle-color': ['match', ['get', 'src'], 'hitee', '#0b3d91', '#1a73e8'],
+                'circle-opacity': 0.92,
+                'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 14, 1.8, 17, 2.4],
                 'circle-stroke-color': '#ffffff',
+            },
+        });
+        /* stop names fade in as you zoom closer, the way Google reveals stations */
+        map.addLayer({
+            id: 'stops-labels', type: 'symbol', source: 'stops', minzoom: 14.2,
+            layout: {
+                'text-field': ['get', 'name'],
+                'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 17, 12.5],
+                'text-offset': [0, 1.05],
+                'text-anchor': 'top',
+                'text-optional': true,
+                'text-font': ['Noto Sans Regular'],
+                'text-max-width': 9,
+            },
+            paint: {
+                'text-color': '#0b3d91',
+                'text-halo-color': '#ffffff',
+                'text-halo-width': 1.5,
+                'text-opacity': ['interpolate', ['linear'], ['zoom'], 14.2, 0, 14.8, 1],
             },
         });
 
@@ -370,8 +403,9 @@
 
     function dimStops(dimmed) {
         if (!state.styleReady) return;
-        map.setPaintProperty('stops-circle', 'circle-opacity', dimmed ? 0.14 : 0.9);
-        map.setPaintProperty('stops-circle', 'circle-radius', dimmed ? 3.5 : 4.5);
+        map.setPaintProperty('stops-circle', 'circle-opacity', dimmed ? 0.12 : 0.92);
+        map.setPaintProperty('stops-circle', 'circle-stroke-opacity', dimmed ? 0.12 : 1);
+        map.setLayoutProperty('stops-labels', 'visibility', dimmed ? 'none' : 'visible');
     }
 
     function plotStops(dimmed) {
@@ -404,12 +438,24 @@
             return true;
         });
 
-        if (!routes.length) {
-            container.innerHTML = '<div class="xp-empty">No routes match your search.</div>';
+        var stopMatches = query
+            ? state.data.stops.filter(function (stop) { return stop.name.toLowerCase().includes(query); }).slice(0, 6)
+            : [];
+
+        if (!routes.length && !stopMatches.length) {
+            container.innerHTML = '<div class="xp-empty">No routes or stops match your search.</div>';
             return;
         }
 
-        container.innerHTML = routes.map(function (route) {
+        var stopHtml = stopMatches.length
+            ? '<div class="xp-stop-results">' + stopMatches.map(function (stop) {
+                return '<div class="xp-stop-hit" data-lat="' + stop.latitude + '" data-lng="' + stop.longitude + '">' +
+                    '<span class="xp-stop-hit-dot"></span><span class="xp-stop-hit-name">' + escapeHtml(stop.name) + '</span>' +
+                    '<i class="bx bx-target-lock"></i></div>';
+            }).join('') + '</div>'
+            : '';
+
+        container.innerHTML = stopHtml + routes.map(function (route) {
             var badge = route.source === 'hitee'
                 ? '<span class="xp-badge xp-badge-hitee">Hitee</span>'
                 : '<span class="xp-badge xp-badge-community">Community</span>';
@@ -425,6 +471,14 @@
 
         container.querySelectorAll('.xp-card').forEach(function (card) {
             card.addEventListener('click', function () { openRoute(card.dataset.routeId); });
+        });
+        container.querySelectorAll('.xp-stop-hit').forEach(function (hit) {
+            hit.addEventListener('click', function () {
+                var lat = parseFloat(hit.dataset.lat), lng = parseFloat(hit.dataset.lng);
+                map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15.8), duration: 700 });
+                pulse(lat, lng);
+                if (window.xpNudgeEngage) window.xpNudgeEngage();
+            });
         });
     }
 
