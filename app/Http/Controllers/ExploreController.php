@@ -41,6 +41,7 @@ class ExploreController extends Controller
                     'longitude' => (float) $p->longitude,
                     'capacity' => $p->total_capacity,
                     'verified' => (bool) $p->is_hitee_verified,
+                    'image' => $p->featured_image_url,
                     'fees' => $p->fees->map(fn ($f) => [
                         'title' => $f->title,
                         'subtitle' => $f->subtitle,

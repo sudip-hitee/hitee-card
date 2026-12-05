@@ -49,8 +49,8 @@ class TransitMapController extends Controller
                     'id' => 'own-'.$route->id,
                     'name' => $route->name,
                     'source' => 'hitee',
-                    'color' => '1d7cf2',
-                    'operator' => 'Hitee',
+                    'color' => 'A51C30',
+                    'operator' => null,
                     'stop_count' => $route->stops_count,
                     'direction' => $route->direction,
                 ]);
@@ -60,7 +60,7 @@ class TransitMapController extends Controller
                     'id' => 'ext-'.$route->id,
                     'name' => $route->name,
                     'source' => 'community',
-                    'color' => $route->color ?: '6060FF',
+                    'color' => $route->color ?: 'A51C30',
                     'operator' => $route->operator_name,
                     'mode' => $route->mode,
                     'is_loop' => $route->is_loop,
@@ -117,7 +117,7 @@ class TransitMapController extends Controller
 
             return response()->json([
                 'name' => $route->name,
-                'color' => $route->color ?: '6060FF',
+                'color' => $route->color ?: 'A51C30',
                 'operator' => $route->operator_name,
                 'mode' => $route->mode,
                 'is_loop' => $route->is_loop,
@@ -144,8 +144,8 @@ class TransitMapController extends Controller
 
         return response()->json([
             'name' => $route->name,
-            'color' => '1d7cf2',
-            'operator' => 'Hitee',
+            'color' => 'A51C30',
+            'operator' => null,
             'mode' => 'bus',
             'is_loop' => false,
             'directions' => [[
