@@ -35,12 +35,14 @@ class FleetWebhookTest extends TestCase
                 'id' => $vehicleId,
                 'name' => 'Safa 01',
                 'plate' => '0001',
+                'status' => 'moving',
                 'position' => [
                     'id' => $positionId,
                     'lat' => $lat,
                     'lng' => $lng,
                     'speed_kph' => 18,
                     'course' => 132,
+                    'ignition' => true,
                     'valid' => true,
                     'recorded_at' => $recordedAt,
                 ],
@@ -82,7 +84,7 @@ class FleetWebhookTest extends TestCase
             'is_approximate' => false,
         ]);
         $this->assertSame(27.6955028, $bus->fresh()->latitude);
-        Event::assertDispatched(BusLocationUpdated::class, fn ($event) => $event->busId === $bus->id && $event->speed === 18.0);
+        Event::assertDispatched(BusLocationUpdated::class, fn ($event) => $event->busId === $bus->id && $event->speed === 18.0 && $event->status === 'moving' && $event->ignition === true);
     }
 
     public function test_invalid_signature_returns_401_and_stores_nothing(): void

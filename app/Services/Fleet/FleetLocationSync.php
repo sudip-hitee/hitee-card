@@ -86,6 +86,8 @@ class FleetLocationSync
                     isset($position['course']) ? (float) $position['course'] : null,
                     isset($position['speed_kph']) ? (float) $position['speed_kph'] : null,
                     array_key_exists('valid', $position) ? ! (bool) $position['valid'] : (bool) ($position['approximate'] ?? false),
+                    $data['status'] ?? null,
+                    array_key_exists('ignition', $position) ? (bool) $position['ignition'] : null,
                 ));
             } catch (Throwable $e) {
                 Log::warning('fleet integration: local position broadcast failed', ['bus_id' => $bus->id, 'error' => $e->getMessage()]);
@@ -157,11 +159,13 @@ class FleetLocationSync
     {
         return [
             'id' => ['required', 'integer', 'min:1'],
+            'status' => ['nullable', 'string', 'max:20'],
             'position' => ['required', 'array'],
             'position.id' => ['required', 'integer', 'min:1'],
             'position.lat' => ['required', 'numeric', 'between:-90,90'],
             'position.lng' => ['required', 'numeric', 'between:-180,180'],
             'position.speed_kph' => ['nullable', 'numeric', 'min:0', 'max:300'],
+            'position.ignition' => ['nullable', 'boolean'],
             'position.course' => ['nullable', 'numeric', 'min:0', 'max:360'],
             'position.valid' => ['nullable', 'boolean'],
             'position.approximate' => ['nullable', 'boolean'],
