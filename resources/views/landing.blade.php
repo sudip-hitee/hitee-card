@@ -5,18 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hitee Mobility — Automated fare collection for Nepal</title>
 <meta name="description" content="Secure automated fare collection and mobility infrastructure for Nepal's public transport. NFC tested, EMV roadmap, live transit map for everyone.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hitee Mobility">
+<meta property="og:title" content="Hitee Mobility - Automated Fare Collection &amp; Mobility Infrastructure for Nepal">
+<meta property="og:description" content="Secure automated fare collection and mobility infrastructure for Nepal's public transport. NFC tested, EMV roadmap, live transit map for everyone.">
+<meta property="og:url" content="{{ url('/') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=Source+Sans+3:wght@300..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/corporate.css">
 <style>body{background:#0A0A0A;color:#ecedee;font-family:'Source Sans 3',system-ui,sans-serif;margin:0;padding-top:64px;}img{max-width:100%;}</style>
+<script type="application/ld+json">
+    {
+        "@@context": "https://schema.org",
+        "@@type": "FAQPage",
+        "mainEntity": [
+            {"@@type": "Question", "name": "What is Hitee?", "acceptedAnswer": {"@@type": "Answer", "text": "Hitee is Nepal's live transit network. You can watch buses move in real time, plan journeys stop by stop with exact fares, and pay for rides with one cashless card."}},
+            {"@@type": "Question", "name": "Do I need an account to use the transit map?", "acceptedAnswer": {"@@type": "Answer", "text": "No. The live transit map is free for everyone without an account. You only need a Hitee account to get a travel card, top up, and see your trip history."}},
+            {"@@type": "Question", "name": "How do I get a Hitee card?", "acceptedAnswer": {"@@type": "Answer", "text": "Create a free account, complete a short identity verification, and apply for your card online. Once approved, you can top up and tap to ride."}},
+            {"@@type": "Question", "name": "Which areas does Hitee cover?", "acceptedAnswer": {"@@type": "Answer", "text": "The transit network covers Kathmandu, Bhaktapur and Lalitpur in the valley, plus Sunsari, Morang and Jhapa in eastern Nepal, including Itahari, Dharan, Biratnagar, Birtamode and Damak."}},
+            {"@@type": "Question", "name": "How does live bus tracking work?", "acceptedAnswer": {"@@type": "Answer", "text": "Buses operated by partner fleets carry GPS devices that report their position continuously. The map reads those positions directly, so what you see is where the bus actually is."}}
+        ]
+    }
+    </script>
 </head>
 <body>
 <header style="position:fixed;inset:0 0 auto 0;z-index:200;background:rgba(10,10,10,0.85);backdrop-filter:blur(14px);border-bottom:1px solid #333333;"><nav style="max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:24px;padding:14px 24px;"><a href="/" style="line-height:0;"><img src="/assets/img/hitee/logo-mobility-white.webp" alt="Hitee Mobility" style="height:34px;width:auto;"></a><div style="display:flex;gap:4px;margin-left:8px;"><a href="#platform" style="color:#b9bdc4;font-weight:500;font-size:.9rem;padding:8px 14px;text-decoration:none;font-family:Outfit,sans-serif;">Platform</a><a href="#pilot" style="color:#b9bdc4;font-weight:500;font-size:.9rem;padding:8px 14px;text-decoration:none;font-family:Outfit,sans-serif;">Pilot</a><a href="/explore" style="color:#b9bdc4;font-weight:500;font-size:.9rem;padding:8px 14px;text-decoration:none;font-family:Outfit,sans-serif;">Live map</a></div><div style="margin-left:auto;display:flex;align-items:center;gap:10px;"><a href="/explore" style="display:inline-flex;align-items:center;border:1px solid #3a3d40;color:#ecedee;font-weight:600;font-size:.88rem;padding:9px 18px;border-radius:9px;text-decoration:none;font-family:Outfit,sans-serif;">Explore the live map</a><a href="/login" style="display:inline-flex;align-items:center;background:#D13B51;color:#fff;font-weight:600;font-size:.88rem;padding:9px 18px;border-radius:9px;text-decoration:none;font-family:Outfit,sans-serif;">Get your card</a></div></nav></header>
 
 
-)
 
-)
 
 
 
@@ -64,7 +80,7 @@
                 </div>
                 
                 <h1 class="premium-headline">
-                    {!! Automated Fare Collection <br>& Mobility Infrastructure for Nepal. !!}
+                    Automated Fare Collection <br>&amp; Mobility Infrastructure for Nepal.
                 </h1>
                 
                 <p class="premium-subheadline">
@@ -250,7 +266,7 @@
     <div class="container px-lg-3">
         <div class="text-center mb-3 mb-lg-5 fade-up">
             <div class="hero-eyebrow-premium">Our Approach</div>
-            <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 54px);">{!! One Infrastructure. Multiple Ways to Pay. !!}</h2>
+            <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 54px);">One Infrastructure. Multiple Ways to Pay.</h2>
             <p class="premium-p mx-auto" style="max-width: 600px;">The Hitee Mobility ecosystem connects passengers, validators, operators and data through one platform.</p>
         </div>
 
@@ -565,7 +581,7 @@
     <div class="container">
         <div class="text-center mb-120 fade-up">
             <div class="hero-eyebrow-premium">How the AFC Ecosystem Works</div>
-            <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">{!! One Infrastructure. Multiple Ways to Pay. !!}</h2>
+            <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">One Infrastructure. Multiple Ways to Pay.</h2>
             <p class="premium-p mx-auto" style="max-width: 800px;">A connected architecture linking passengers, payment methods, validators, a secure transaction layer, the Hitee Mobility platform and operator dashboards.</p>
         </div>
 
@@ -696,11 +712,11 @@
         <div class="row g-4 justify-content-center">
             @php
                 $steps = [
-                    ['icon' => 'bx-credit-card', 'label' => Get a card / use a supported payment method],
-                    ['icon' => 'bx-scan', 'label' => Tap or scan at the validator],
-                    ['icon' => 'bx-check-shield', 'label' => Fare is processed],
-                    ['icon' => 'bx-data', 'label' => Transaction is recorded securely],
-                    ['icon' => 'bx-bus', 'label' => Travel],
+                    ['icon' => 'bx-credit-card', 'label' => 'Get a card / use a supported payment method'],
+                    ['icon' => 'bx-scan', 'label' => 'Tap or scan at the validator'],
+                    ['icon' => 'bx-check-shield', 'label' => 'Fare is processed'],
+                    ['icon' => 'bx-data', 'label' => 'Transaction is recorded securely'],
+                    ['icon' => 'bx-bus', 'label' => 'Travel'],
                 ];
             @endphp
 
@@ -726,7 +742,7 @@
         <div class="row align-items-center g-5">
             <div class="col-lg-5 fade-up">
                 <div class="hero-eyebrow-premium">Data & Intelligence</div>
-                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">{!! Mobility Data That Powers Smarter Planning !!}</h2>
+                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">Mobility Data That Powers Smarter Planning</h2>
                 <p class="hero-subtitle-premium" style="margin-left: 0; text-align: left; color: var(--premium-text-muted);">Every validated journey generates a signal. Hitee turns those signals into appropriately aggregated and anonymised insights that operators and public stakeholders can use to plan, invest and serve commuters better.</p>
 
                 <!-- Relatable Illustration: Data Nodes -->
@@ -792,7 +808,7 @@
             <div class="row align-items-center g-4 g-lg-5">
                 <div class="col-lg-6">
                     <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 54px); line-height: 1.1; color: var(--premium-text); margin-bottom: 20px;">
-                        {!! Hitee Mobility Pilot !!}
+                        Hitee Mobility Pilot
                     </h2>
 
                     <p class="premium-p mb-4" style="font-size: 16px; color: var(--premium-text-muted);">
@@ -967,16 +983,16 @@
                 <div class="glass-panel p-4 p-lg-5" style="border-radius: 32px;">
                     @php
                         $steps = [
-                            Select route or fleet,
-                            Deploy Hitee validators on buses,
-                            Configure cards and payment methods,
-                            Connect operator account,
-                            Passengers tap or scan to pay,
-                            Transactions sync securely,
-                            Operator sees daily reports,
-                            Settlement and reconciliation occurs,
-                            Hitee provides operational support,
-                            Aggregated mobility insights become available as the system scales,
+                            'Select route or fleet',
+                            'Deploy Hitee validators on buses',
+                            'Configure cards and payment methods',
+                            'Connect operator account',
+                            'Passengers tap or scan to pay',
+                            'Transactions sync securely',
+                            'Operator sees daily reports',
+                            'Settlement and reconciliation occurs',
+                            'Hitee provides operational support',
+                            'Aggregated mobility insights become available as the system scales',
                         ];
                     @endphp
 
@@ -1057,7 +1073,7 @@
         <div class="row g-5 align-items-start">
             <div class="col-lg-5 fade-up">
                 <div class="hero-eyebrow-premium">From Fare Collection to Mobility Intelligence</div>
-                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">{!! Start with secure digital fare collection. Build toward connected, data-driven mobility infrastructure. !!}</h2>
+                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1;">Start with secure digital fare collection. Build toward connected, data-driven mobility infrastructure.</h2>
                 <p class="hero-subtitle-premium" style="margin-left: 0; text-align: left;">A phased roadmap that keeps today's delivery separate from tomorrow's direction.</p>
 
                 <!-- Relatable Illustration: Future City Grid -->
@@ -1166,7 +1182,7 @@
             <div class="row g-4 g-lg-5 align-items-center">
                 <div class="col-lg-5">
                     <div class="hero-eyebrow-premium">About Hitee</div>
-                    <h2 class="hero-title-v2" style="font-size: clamp(28px, 5vw, 54px); line-height: 1.1; color: var(--premium-text);">{!! A technology company building digital infrastructure for Nepal. !!}</h2>
+                    <h2 class="hero-title-v2" style="font-size: clamp(28px, 5vw, 54px); line-height: 1.1; color: var(--premium-text);">A technology company building digital infrastructure for Nepal.</h2>
                     
                     <div class="mt-4 mt-lg-5 d-flex flex-column gap-3">
                         <div class="d-flex align-items-center gap-3">
@@ -1227,7 +1243,7 @@
         <div class="row g-5 align-items-start">
             <div class="col-lg-5 fade-up">
                 <div class="hero-eyebrow-premium">Get in Touch</div>
-                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1; color: var(--premium-text);">{!! Build the Future of Mobility With Us. !!}</h2>
+                <h2 class="hero-title-v2" style="font-size: clamp(32px, 5vw, 64px); line-height: 1.1; color: var(--premium-text);">Build the Future of Mobility With Us.</h2>
                 <p class="premium-p" style="font-size: 18px; margin: 24px 0; color: var(--premium-text-muted);">We are working with transport operators and technology partners to pilot and scale digital fare collection across Nepal. Whether you are a bus operator, payment partner, bank, government body or technology partner, we will route your message to the right team.</p>
 
                 <div class="glass-panel p-4 mt-5" style="border-radius: 20px;">
@@ -1298,7 +1314,7 @@
         </div>
 
         <h2 class="hero-title-v2 fade-up delay-1" style="font-size: clamp(40px, 6vw, 80px); margin-top: 1rem; margin-bottom: 1rem;">
-            {!! Ready to Pilot Digital Fare Collection? !!}
+            Ready to Pilot Digital Fare Collection?
         </h2>
 
         <p class="premium-p mx-auto fade-up delay-2" style="max-width: 700px; margin-bottom: 2rem; font-size: 18px;">
