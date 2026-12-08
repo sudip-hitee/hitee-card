@@ -59,6 +59,7 @@ Route::post('/integrations/fleet/positions', [FleetPositionController::class, 's
 // 1. Public Homepage & Search (No Auth Required)
 Route::group([], function () {
     Route::get('/banners', [BannerController::class, 'index']);
+    Route::get('/lines', [HomepageController::class, 'listLines']);
     Route::get('/buses', [HomepageController::class, 'listBuses']);
     Route::get('/buses/{id}', [HomepageController::class, 'showBus']);
     Route::get('/parkings', [HomepageController::class, 'listParkings']);

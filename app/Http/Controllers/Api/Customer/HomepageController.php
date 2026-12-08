@@ -40,6 +40,51 @@ class HomepageController extends Controller
      * @queryParam perPage integer (optional) Results per page. Defaults to 2.
      * @queryParam page integer (optional) Page number for pagination.
      */
+    /**
+     * GET /api/lines
+     *
+     * Transit lines that have at least one active fleet-backed bus — the
+     * lines a user can actually track live. live_vehicle_count reflects a
+     * position seen within the last 30 minutes.
+     */
+    public function listLines()
+    {
+        $liveSince = now()->subMinutes(30);
+
+        $trackable = fn ($query) => $query->where('status', 'active')->fleetBacked();
+
+        $lines = TransitRoute::with([
+            'buses' => fn ($query) => $trackable($query)->with('currentPosition'),
+            'stops',
+        ])
+            ->whereHas('buses', $trackable)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($route) use ($liveSince) {
+                $endStop = fn ($stop) => $stop === null ? null : [
+                    'name' => $stop->stop_name,
+                    'latitude' => (float) $stop->latitude,
+                    'longitude' => (float) $stop->longitude,
+                ];
+
+                return [
+                    'id' => $route->id,
+                    'name' => $route->name,
+                    'direction' => $route->direction,
+                    'origin' => $endStop($route->stops->first()),
+                    'destination' => $endStop($route->stops->last()),
+                    'vehicle_count' => $route->buses->count(),
+                    'live_vehicle_count' => $route->buses
+                        ->filter(fn ($bus) => $bus->currentPosition !== null
+                            && $bus->currentPosition->recorded_at >= $liveSince)
+                        ->count(),
+                ];
+            })
+            ->values();
+
+        return apiResponse(true, 'Lines fetched successfully', $lines);
+    }
+
     public function listBuses(Request $request)
     {
         $request->validate([
