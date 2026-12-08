@@ -167,6 +167,12 @@ class RouteFinderService
             'distance' => $distance,
             'distance_source' => $route['path']['source'],
             'intermediates' => array_slice(array_column($route['stops'], 'name'), $startIndex + 1, max(0, $endIndex - $startIndex - 1)),
+            'stops' => array_map(fn ($stop) => [
+                'id' => $stop['stop_id'] ?? null,
+                'name' => $stop['name'],
+                'latitude' => (float) $stop['latitude'],
+                'longitude' => (float) $stop['longitude'],
+            ], array_slice($route['stops'], $startIndex, $endIndex - $startIndex + 1)),
             'from_available_lines' => $this->availableLines($data, $fromStopId),
             'to_available_lines' => $this->availableLines($data, $toStopId),
         ];
@@ -397,6 +403,7 @@ class RouteFinderService
                     'to_stop_id' => $leg['to']['id'],
                     'to_stop' => $leg['to']['name'],
                     'intermediates' => $leg['intermediates'],
+                    'stops' => $leg['stops'] ?? [],
                     'from_available_lines' => $leg['from_available_lines'],
                     'to_available_lines' => $leg['to_available_lines'],
                 ];
