@@ -61,9 +61,11 @@ Route::group([], function () {
     Route::get('/banners', [BannerController::class, 'index']);
     Route::get('/lines', [HomepageController::class, 'listLines']);
     Route::get('/buses', [HomepageController::class, 'listBuses']);
+    Route::get('/buses/map', [HomepageController::class, 'busesMap']);
     Route::get('/buses/{id}', [HomepageController::class, 'showBus']);
     Route::get('/parkings', [HomepageController::class, 'listParkings']);
     Route::get('/parkings/{id}', [HomepageController::class, 'showParking']);
+    Route::get('/routes/match', [HomepageController::class, 'matchRoutes']);
     Route::get('/routes/{id}', [HomepageController::class, 'showRoute']);
 });
 

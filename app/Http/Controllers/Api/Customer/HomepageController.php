@@ -85,6 +85,50 @@ class HomepageController extends Controller
         return apiResponse(true, 'Lines fetched successfully', $lines);
     }
 
+    /**
+     * GET /api/buses/map
+     *
+     * Every active fleet-backed bus in one lightweight payload for the
+     * travel screen map: current position, route membership and occupancy.
+     * Positions ride on top of the Reverb stream client-side; this feed is
+     * the initial plot and the bottom-sheet list.
+     */
+    public function busesMap()
+    {
+        $buses = Bus::with(['route:id,name,direction', 'currentPosition'])
+            ->withCount('ongoingRides')
+            ->where('status', 'active')
+            ->fleetBacked()
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('name')
+            ->get()
+            ->map(fn ($bus) => [
+                'id' => $bus->id,
+                'name' => $bus->name,
+                'bus_number' => $bus->bus_number,
+                'latitude' => (float) $bus->latitude,
+                'longitude' => (float) $bus->longitude,
+                'total_capacity' => (int) $bus->total_capacity,
+                'current_occupancy' => (int) $bus->ongoing_rides_count,
+                'current_position' => $bus->currentPosition ? [
+                    'latitude' => (float) $bus->currentPosition->latitude,
+                    'longitude' => (float) $bus->currentPosition->longitude,
+                    'heading' => $bus->currentPosition->heading !== null ? (float) $bus->currentPosition->heading : null,
+                    'speed' => $bus->currentPosition->speed !== null ? (float) $bus->currentPosition->speed : null,
+                    'recorded_at' => $bus->currentPosition->recorded_at->toDateTimeString(),
+                ] : null,
+                'route' => $bus->route ? [
+                    'id' => $bus->route->id,
+                    'name' => $bus->route->name,
+                    'direction' => $bus->route->direction,
+                ] : null,
+            ])
+            ->values();
+
+        return apiResponse(true, 'Map buses fetched successfully', $buses);
+    }
+
     public function listBuses(Request $request)
     {
         $request->validate([
@@ -383,6 +427,72 @@ class HomepageController extends Controller
      * Returns a transit route with its ordered stops and road-following path.
      * path.source is 'straight_line' when the routing backend is unavailable.
      */
+    /**
+     * GET /api/routes/match
+     *
+     * Routes that serve both stops in travel order (from before to) — the
+     * resolution step when a user types a from/to pair manually on the
+     * buses map. Accepts stop ids or coordinates resolved to the nearest
+     * stop of any route.
+     */
+    public function matchRoutes(Request $request)
+    {
+        $request->validate([
+            'from_stop_id' => 'required_without:from_latitude|nullable|integer|exists:stops,id',
+            'to_stop_id' => 'required_without:to_latitude|nullable|integer|exists:stops,id',
+            'from_latitude' => 'required_with:from_longitude|nullable|numeric|between:-90,90',
+            'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
+            'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
+            'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
+        ]);
+
+        $fromStopId = $request->integer('from_stop_id') ?: null;
+        $toStopId = $request->integer('to_stop_id') ?: null;
+
+        foreach (['from' => &$fromStopId, 'to' => &$toStopId] as $prefix => &$stopId) {
+            if ($stopId === null) {
+                $lat = $request->get("{$prefix}_latitude");
+                $lng = $request->get("{$prefix}_longitude");
+                $nearest = \App\Models\RouteStop::query()
+                    ->selectRaw('stop_id, (6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))) AS distance', [$lat, $lng, $lat])
+                    ->orderBy('distance')
+                    ->first();
+                $stopId = $nearest?->stop_id;
+            }
+        }
+
+        if (! $fromStopId || ! $toStopId) {
+            return apiResponse(false, 'Could not resolve stops for the given input', '', 422);
+        }
+
+        $routes = TransitRoute::with('stops')
+            ->whereHas('buses', fn ($q) => $q->where('status', 'active')->fleetBacked())
+            ->get()
+            ->filter(function ($route) use ($fromStopId, $toStopId) {
+                // Circular routes can visit the same stop twice — any
+                // from-occurrence before any to-occurrence counts as serving.
+                $fromOrders = $route->stops->where('stop_id', $fromStopId)->pluck('order');
+                $toOrders = $route->stops->where('stop_id', $toStopId)->pluck('order');
+                foreach ($fromOrders as $fromOrder) {
+                    foreach ($toOrders as $toOrder) {
+                        if ($fromOrder < $toOrder) {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            })
+            ->map(fn ($route) => [
+                'id' => $route->id,
+                'name' => $route->name,
+                'direction' => $route->direction,
+            ])
+            ->values();
+
+        return apiResponse(true, 'Matching routes fetched successfully', $routes);
+    }
+
     public function showRoute($id)
     {
         $route = TransitRoute::with('stops')->find($id);
