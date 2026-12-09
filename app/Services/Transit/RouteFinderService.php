@@ -6,7 +6,11 @@ use SplPriorityQueue;
 
 class RouteFinderService
 {
-    public function __construct(private TransitRouteCache $cache, private WalkingRouter $walkingRouter) {}
+    public function __construct(
+        private TransitRouteCache $cache,
+        private WalkingRouter $walkingRouter,
+        private \App\Services\RoutePathService $routePath,
+    ) {}
 
     /** @return array<int, array<string, mixed>> */
     public function find(int $fromStopId, int $toStopId): array
@@ -404,11 +408,66 @@ class RouteFinderService
                     'to_stop' => $leg['to']['name'],
                     'intermediates' => $leg['intermediates'],
                     'stops' => $leg['stops'] ?? [],
+                    'geometry' => $this->legGeometry($leg),
                     'from_available_lines' => $leg['from_available_lines'],
                     'to_available_lines' => $leg['to_available_lines'],
                 ];
             }, $option),
         ];
+    }
+
+    /**
+     * Road-snapped geometry for a leg's ordered stop sequence. Resolved per
+     * final journey option only — never inside pathfinding — and cached by
+     * the routing layer, so repeated searches cost nothing. Null when the
+     * routing backend is unavailable; clients then fall back to stop-to-stop
+     * lines, matching the straight_line degradation elsewhere.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function legGeometry(array $leg): ?array
+    {
+        $points = collect($leg['stops'] ?? [])
+            ->filter(fn ($stop) => isset($stop['latitude'], $stop['longitude']))
+            ->map(fn ($stop) => ['lat' => (float) $stop['latitude'], 'lng' => (float) $stop['longitude']])
+            ->values()
+            ->all();
+
+        if (count($points) < 2) {
+            return null;
+        }
+
+        // Full-span legs reuse the route's cached road path — zero runtime
+        // routing calls for the common end-to-end case. Partial spans fall
+        // back to a targeted routing call, itself cache-backed.
+        $routes = collect($this->cache->load()['routes'] ?? []);
+        $route = $routes->firstWhere('id', $leg['route']['id'] ?? null);
+        if ($route !== null) {
+            $routeStops = collect($route['stops'] ?? []);
+            $legStopIds = array_column($leg['stops'] ?? [], 'id');
+            $routeStopIds = $routeStops->map(fn ($stop) => $stop['stop_id'] ?? null)->all();
+            if (
+                count($legStopIds) === count($routeStopIds)
+                && $legStopIds === $routeStopIds
+                && ($route['path']['source'] ?? null) === 'road'
+            ) {
+                return [
+                    'source' => 'road',
+                    'distance_km' => round((float) ($route['path']['distance_km'] ?? 0), 2),
+                    'duration_min' => isset($route['path']['duration_min'])
+                        ? round((float) $route['path']['duration_min'], 1)
+                        : null,
+                    'coordinates' => $route['path']['coordinates'] ?? [],
+                    'legs' => [],
+                ];
+            }
+        }
+
+        try {
+            return $this->routePath->apiPayload($this->routePath->forPoints($points));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** @return array<string, mixed> */
