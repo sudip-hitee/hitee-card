@@ -96,4 +96,21 @@ class LinesEndpointTest extends TestCase
 
         $response->assertOk()->assertJsonCount(0, 'content');
     }
+
+    public function test_all_scope_includes_lines_without_trackable_buses(): void
+    {
+        $this->routeWithBus([], ['recorded_at' => now()->subMinutes(5)]);
+
+        $empty = \App\Models\Route::create(['name' => 'Planned Only Line', 'direction' => 'inbound']);
+        $empty->stops()->create(['stop_name' => 'Alpha', 'latitude' => 27.7, 'longitude' => 85.3, 'order' => 1]);
+        $empty->stops()->create(['stop_name' => 'Beta', 'latitude' => 27.71, 'longitude' => 85.31, 'order' => 2]);
+
+        $this->getJson('/api/lines')->assertJsonCount(1, 'content');
+
+        $response = $this->getJson('/api/lines?all=1');
+
+        $response->assertOk()
+            ->assertJsonCount(2, 'content')
+            ->assertJsonPath('content.0.vehicle_count', 0);
+    }
 }

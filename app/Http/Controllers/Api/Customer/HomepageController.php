@@ -47,17 +47,24 @@ class HomepageController extends Controller
      * lines a user can actually track live. live_vehicle_count reflects a
      * position seen within the last 30 minutes.
      */
-    public function listLines()
+    public function listLines(Request $request)
     {
         $liveSince = now()->subMinutes(30);
 
         $trackable = fn ($query) => $query->where('status', 'active')->fleetBacked();
 
+        // Default scope is lines with trackable vehicles — what the buses
+        // map advertises. ?all=1 widens to every plannable line (routes with
+        // at least two stops) for the route finder, where live vehicles are
+        // irrelevant to journey planning.
+        $all = $request->boolean('all');
+
         $lines = TransitRoute::with([
             'buses' => fn ($query) => $trackable($query)->with('currentPosition'),
             'stops',
         ])
-            ->whereHas('buses', $trackable)
+            ->when(! $all, fn ($query) => $query->whereHas('buses', $trackable))
+            ->when($all, fn ($query) => $query->has('stops', '>=', 2))
             ->orderBy('name')
             ->get()
             ->map(function ($route) use ($liveSince) {
