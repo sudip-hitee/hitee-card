@@ -165,7 +165,15 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.0.legs.0.distance_source', 'road')
             ->assertJsonPath('content.0.total_distance_km', 4);
 
-        Http::assertSentCount(1);
+        // Legs carry road-snapped geometry for client plotting — resolved
+        // through the routing backend once per unique leg, then cached.
+        $geometry = $response->json('content.0.legs.0.geometry');
+        $this->assertNotNull($geometry);
+        $this->assertSame('road', $geometry['source']);
+        $this->assertNotEmpty($geometry['coordinates']);
+
+        // One call for the cache refresh, one for the leg geometry.
+        Http::assertSentCount(2);
     }
 
     public function test_web_route_path_preview_returns_road_coordinates(): void

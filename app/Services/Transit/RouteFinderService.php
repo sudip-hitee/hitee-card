@@ -437,32 +437,10 @@ class RouteFinderService
             return null;
         }
 
-        // Full-span legs reuse the route's cached road path — zero runtime
-        // routing calls for the common end-to-end case. Partial spans fall
-        // back to a targeted routing call, itself cache-backed.
-        $routes = collect($this->cache->load()['routes'] ?? []);
-        $route = $routes->firstWhere('id', $leg['route']['id'] ?? null);
-        if ($route !== null) {
-            $routeStops = collect($route['stops'] ?? []);
-            $legStopIds = array_column($leg['stops'] ?? [], 'id');
-            $routeStopIds = $routeStops->map(fn ($stop) => $stop['stop_id'] ?? null)->all();
-            if (
-                count($legStopIds) === count($routeStopIds)
-                && $legStopIds === $routeStopIds
-                && ($route['path']['source'] ?? null) === 'road'
-            ) {
-                return [
-                    'source' => 'road',
-                    'distance_km' => round((float) ($route['path']['distance_km'] ?? 0), 2),
-                    'duration_min' => isset($route['path']['duration_min'])
-                        ? round((float) $route['path']['duration_min'], 1)
-                        : null,
-                    'coordinates' => $route['path']['coordinates'] ?? [],
-                    'legs' => [],
-                ];
-            }
-        }
-
+        // The transit cache stores only leg metadata (no coordinates), so
+        // geometry always comes from a targeted routing call here. The
+        // routing layer caches by waypoint sequence, making repeat searches
+        // of the same leg effectively free after first resolution.
         try {
             return $this->routePath->apiPayload($this->routePath->forPoints($points));
         } catch (\Throwable) {
