@@ -61,17 +61,61 @@ class RouteFinderService
             throw new \InvalidArgumentException('Start and end stops cannot be the same');
         }
 
-        $options = $this->journeyOptions($data, $fromStopId, $toStopId);
+        $options = array_slice($this->journeyOptions($data, $fromStopId, $toStopId), 0, 5);
 
-        return array_map(function (array $option) use ($access, $egress) {
-            $payload = $this->apiOption($option);
+        // Road geometry resolves in one pooled routing batch across every
+        // leg of every final option. Resolving sequentially multiplies
+        // routing latency by leg count and pushes the request past client
+        // timeouts; identical waypoint sequences collapse into one call.
+        $waypointSets = [];
+        $legKeys = [];
+        foreach ($options as $optionIndex => $option) {
+            foreach ($option as $legIndex => $leg) {
+                $points = collect($leg['stops'] ?? [])
+                    ->filter(fn ($stop) => isset($stop['latitude'], $stop['longitude']))
+                    ->map(fn ($stop) => ['lat' => (float) $stop['latitude'], 'lng' => (float) $stop['longitude']])
+                    ->values()
+                    ->all();
+                if (count($points) < 2) {
+                    continue;
+                }
+                $fingerprint = md5((string) json_encode($points));
+                if (! array_key_exists($fingerprint, $waypointSets)) {
+                    $waypointSets[$fingerprint] = $points;
+                }
+                $legKeys["{$optionIndex}-{$legIndex}"] = $fingerprint;
+            }
+        }
+
+        $geometries = [];
+        if ($waypointSets !== []) {
+            try {
+                foreach ($this->routePath->forPointSets($waypointSets) as $fingerprint => $path) {
+                    $geometries[$fingerprint] = $this->routePath->apiPayload($path);
+                }
+            } catch (\Throwable) {
+                $geometries = [];
+            }
+        }
+
+        $payloads = [];
+        foreach ($options as $optionIndex => $option) {
+            $legGeometries = [];
+            foreach ($option as $legIndex => $leg) {
+                $fingerprint = $legKeys["{$optionIndex}-{$legIndex}"] ?? null;
+                $legGeometries[$legIndex] = $fingerprint !== null
+                    ? ($geometries[$fingerprint] ?? null)
+                    : null;
+            }
+            $payload = $this->apiOption($option, $legGeometries);
             $payload['access'] = $access;
             $payload['egress'] = $egress;
             $payload['total_walking_distance_km'] = round((float) (($access['distance_km'] ?? 0) + ($egress['distance_km'] ?? 0)), 2);
             $payload['total_walking_duration_min'] = round((float) (($access['duration_min'] ?? 0) + ($egress['duration_min'] ?? 0)), 1);
+            $payloads[] = $payload;
+        }
 
-            return $payload;
-        }, array_slice($options, 0, 5));
+        return $payloads;
     }
 
     /** @return array<int, array<int, array<string, mixed>>> */
@@ -381,7 +425,10 @@ class RouteFinderService
     }
 
     /** @param  array<int, array<string, mixed>>  $option */
-    private function apiOption(array $option): array
+    /**
+     * @param  array<int, array<string, mixed>|null>  $legGeometries
+     */
+    private function apiOption(array $option, array $legGeometries = []): array
     {
         $fares = array_column($option, 'fare');
         $complete = ! in_array(null, $fares, true);
@@ -391,7 +438,9 @@ class RouteFinderService
             'total_fare_pts' => $totalFare,
             'total_fare' => $this->farePayload($totalFare, $complete),
             'total_distance_km' => round((float) array_sum(array_column($option, 'distance')), 2),
-            'legs' => array_map(function (array $leg) {
+            'legs' => array_values(array_map(function (int $legIndex) use ($option, $legGeometries) {
+                $leg = $option[$legIndex];
+
                 return [
                     'route_id' => $leg['route']['id'],
                     'route_name' => $leg['route']['name'],
@@ -408,44 +457,12 @@ class RouteFinderService
                     'to_stop' => $leg['to']['name'],
                     'intermediates' => $leg['intermediates'],
                     'stops' => $leg['stops'] ?? [],
-                    'geometry' => $this->legGeometry($leg),
+                    'geometry' => $legGeometries[$legIndex] ?? null,
                     'from_available_lines' => $leg['from_available_lines'],
                     'to_available_lines' => $leg['to_available_lines'],
                 ];
-            }, $option),
+            }, array_keys($option))),
         ];
-    }
-
-    /**
-     * Road-snapped geometry for a leg's ordered stop sequence. Resolved per
-     * final journey option only — never inside pathfinding — and cached by
-     * the routing layer, so repeated searches cost nothing. Null when the
-     * routing backend is unavailable; clients then fall back to stop-to-stop
-     * lines, matching the straight_line degradation elsewhere.
-     *
-     * @return array<string, mixed>|null
-     */
-    private function legGeometry(array $leg): ?array
-    {
-        $points = collect($leg['stops'] ?? [])
-            ->filter(fn ($stop) => isset($stop['latitude'], $stop['longitude']))
-            ->map(fn ($stop) => ['lat' => (float) $stop['latitude'], 'lng' => (float) $stop['longitude']])
-            ->values()
-            ->all();
-
-        if (count($points) < 2) {
-            return null;
-        }
-
-        // The transit cache stores only leg metadata (no coordinates), so
-        // geometry always comes from a targeted routing call here. The
-        // routing layer caches by waypoint sequence, making repeat searches
-        // of the same leg effectively free after first resolution.
-        try {
-            return $this->routePath->apiPayload($this->routePath->forPoints($points));
-        } catch (\Throwable) {
-            return null;
-        }
     }
 
     /** @return array<string, mixed> */

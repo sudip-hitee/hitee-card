@@ -70,6 +70,40 @@ class RoutePathService
     }
 
     /**
+     * Road-following paths for many point sets in one pooled routing batch.
+     * Keys are preserved; missing road data degrades per set to the same
+     * straight-line path forPoints would produce.
+     *
+     * @param  array<array-key, array<int, array<string, mixed>>>  $pointSets
+     * @return array<array-key, array<string, mixed>>
+     */
+    public function forPointSets(array $pointSets): array
+    {
+        $normalized = [];
+        foreach ($pointSets as $key => $points) {
+            $points = array_values(array_filter($points, fn ($point) => isset($point['lat'], $point['lng']) && is_numeric($point['lat']) && is_numeric($point['lng'])));
+            if (count($points) >= 2) {
+                $normalized[$key] = $points;
+            }
+        }
+
+        if ($normalized === []) {
+            return [];
+        }
+
+        $roads = $this->routing->routesThrough($normalized);
+        $paths = [];
+        foreach ($normalized as $key => $points) {
+            $road = $roads[$key] ?? null;
+            $paths[$key] = $road !== null
+                ? ['source' => 'road'] + $road
+                : $this->straightLinePath($points);
+        }
+
+        return $paths;
+    }
+
+    /**
      * Build only stop-to-stop leg metadata for route finding. Geometry is
      * intentionally omitted because it can be very large across the network.
      *
