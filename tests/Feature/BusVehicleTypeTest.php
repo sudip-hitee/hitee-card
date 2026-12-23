@@ -89,6 +89,9 @@ class BusVehicleTypeTest extends TestCase
         $response->assertOk();
         $rows = $response->json('data');
         $this->assertNotEmpty($rows);
+        // Must be raw HTML in the payload — when the column is missing from
+        // rawColumns the server escapes it and the browser prints the tags.
+        $this->assertStringStartsWith('<span', $rows[0]['vehicle_type_label']);
         $this->assertStringContainsString('City Bus', $rows[0]['vehicle_type_label']);
     }
 

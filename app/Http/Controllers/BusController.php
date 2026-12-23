@@ -100,7 +100,7 @@ class BusController extends Controller
 
                     return $actions;
                 })
-                ->rawColumns(['name', 'status', 'action'])
+                ->rawColumns(['name', 'vehicle_type_label', 'status', 'action'])
                 ->make(true);
         }
 
