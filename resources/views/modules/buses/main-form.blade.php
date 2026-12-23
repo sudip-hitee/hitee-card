@@ -76,6 +76,25 @@
 </div>
 
 <div class="mb-3">
+    <label class="form-label" for="vehicle_type">Vehicle Type</label>
+    <div class="input-group input-group-merge">
+        <span class="input-group-text"><i class="bx bx-category"></i></span>
+        @php $canClassify = auth()->user()->hasRole('super-admin'); @endphp
+        <select name="{{ $canClassify ? 'vehicle_type' : '' }}" id="vehicle_type" class="form-select @error('vehicle_type') is-invalid @enderror" {{ $canClassify ? 'required' : 'disabled' }}>
+            @foreach($vehicleTypes as $vehicleType)
+                <option value="{{ $vehicleType->key }}" {{ old('vehicle_type', $bus->vehicle_type ?? 'bus') == $vehicleType->key ? 'selected' : '' }}>
+                    {{ $vehicleType->label }}
+                </option>
+            @endforeach
+        </select>
+        @error('vehicle_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
+    </div>
+    @unless($canClassify)
+        <small class="text-muted">Only super-admins can reclassify vehicles.</small>
+    @endunless
+</div>
+
+<div class="mb-3">
     <label class="form-label" for="route_id">Assigned Route</label>
     <div class="input-group input-group-merge">
         <span class="input-group-text"><i class="bx bx-map-alt"></i></span>

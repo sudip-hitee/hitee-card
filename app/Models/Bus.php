@@ -56,6 +56,15 @@ class Bus extends Model
         return $this->belongsTo(Route::class);
     }
 
+    /**
+     * The vehicle class lookup row — keyed on the type string rather than
+     * an id, so buses stay valid even if lookup rows are reseeded.
+     */
+    public function vehicleType()
+    {
+        return $this->belongsTo(VehicleType::class, 'vehicle_type', 'key');
+    }
+
     public function locations()
     {
         return $this->hasMany(BusLocation::class);

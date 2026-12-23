@@ -61,6 +61,10 @@
                             </li>
                             @endif
                             <li class="mb-3">
+                                <span class="fw-medium me-2">Vehicle Type:</span>
+                                <span class="badge bg-label-info">{{ $bus->vehicleType->label ?? ucfirst(str_replace('_', ' ', $bus->vehicle_type ?? 'bus')) }}</span>
+                            </li>
+                            <li class="mb-3">
                                 <span class="fw-medium me-2">Route:</span>
                                 <span>{{ $bus->route->name ?? 'Not Assigned' }}</span>
                             </li>

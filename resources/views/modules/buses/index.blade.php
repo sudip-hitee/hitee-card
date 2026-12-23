@@ -42,12 +42,14 @@
                 table.data-table th:nth-child(3) { width: 120px; }
                 table.data-table th:nth-child(4) { width: 150px; }
                 table.data-table th:nth-child(5) { width: 150px; }
-                table.data-table th:nth-child(6) { width: 100px; text-align: center; }
-                table.data-table th:nth-child(7) { width: 150px; }
-                table.data-table th:nth-child(8) { width: 200px; text-align: center; }
+                table.data-table th:nth-child(6) { width: 110px; text-align: center; }
+                table.data-table th:nth-child(7) { width: 100px; text-align: center; }
+                table.data-table th:nth-child(8) { width: 150px; }
+                table.data-table th:nth-child(9) { width: 200px; text-align: center; }
 
                 table.data-table td:nth-child(6),
-                table.data-table td:nth-child(8) { text-align: center; }
+                table.data-table td:nth-child(7),
+                table.data-table td:nth-child(9) { text-align: center; }
                 .dark-style table.data-table td { border-color: rgba(255,255,255,0.05) !important; }
             </style>
             <table class="table table-hover data-table">
@@ -58,6 +60,7 @@
                         <th>Bus Number</th>
                         <th>Merchant</th>
                         <th>Route</th>
+                        <th>Type</th>
                         <th>Status</th>
                         <th>Created At</th>
                         <th>Actions</th>
@@ -78,7 +81,7 @@
             responsive: false,
             autoWidth: false,
             
-            order: [[6, 'desc']],
+            order: [[7, 'desc']],
             ajax: "{{ route('buses.index') }}",
             columns: [
                 {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false},
@@ -89,6 +92,7 @@
                 {data: 'bus_number', name: 'bus_number'},
                 {data: 'merchant.name', name: 'merchant.name', defaultContent: 'N/A'},
                 {data: 'route_name', name: 'route_name', orderable: false},
+                {data: 'vehicle_type_label', name: 'vehicle_type_label', orderable: false, searchable: false},
                 {data: 'status', name: 'status'},
                 {data: 'created_at', name: 'created_at'},
                 {data: 'action', name: 'action', orderable: false, searchable: false},

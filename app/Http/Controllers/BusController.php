@@ -9,6 +9,7 @@ use App\Models\Ride;
 use App\Models\Route;
 use App\Models\Tap;
 use App\Models\User;
+use App\Models\VehicleType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Yajra\DataTables\Facades\DataTables;
@@ -24,6 +25,7 @@ class BusController extends Controller
     {
         if ($request->ajax()) {
             $query = Bus::fleetBacked()->with(['merchant', 'route'])->latest();
+            $typeLabels = VehicleType::pluck('label', 'key');
 
             // Limit buses to merchant's own if they are a merchant
             if (auth()->user()->hasRole('merchant')) {
@@ -47,6 +49,11 @@ class BusController extends Controller
                             </div>';
                 })
                 ->addColumn('route_name', fn ($row) => $row->route->name ?? 'N/A')
+                ->addColumn('vehicle_type_label', function ($row) use ($typeLabels) {
+                    $label = $typeLabels[$row->vehicle_type] ?? ucfirst(str_replace('_', ' ', $row->vehicle_type ?? 'bus'));
+
+                    return '<span class="badge bg-label-info">'.$label.'</span>';
+                })
                 ->editColumn('status', function ($row) {
                     $class = $row->status === 'active' ? 'bg-label-success' : 'bg-label-secondary';
 
@@ -160,7 +167,9 @@ class BusController extends Controller
         })->get();
         $routes = Route::all();
 
-        return view('modules.buses.create', compact('bus', 'merchants', 'routes'));
+        $vehicleTypes = VehicleType::orderBy('id')->get();
+
+        return view('modules.buses.create', compact('bus', 'merchants', 'routes', 'vehicleTypes'));
     }
 
     /**
@@ -213,7 +222,9 @@ class BusController extends Controller
         })->get();
         $routes = Route::all();
 
-        return view('modules.buses.edit', compact('bus', 'merchants', 'routes'));
+        $vehicleTypes = VehicleType::orderBy('id')->get();
+
+        return view('modules.buses.edit', compact('bus', 'merchants', 'routes', 'vehicleTypes'));
     }
 
     /**
@@ -246,9 +257,24 @@ class BusController extends Controller
             $data['bus_number'] = $request->bus_number;
             $data['hwid'] = $request->hwid;
             $data['merchant_id'] = $request->merchant_id;
+            $data['vehicle_type'] = $request->vehicle_type;
         }
 
+        $typeChanged = array_key_exists('vehicle_type', $data)
+            && $data['vehicle_type'] !== $bus->vehicle_type;
+
         $bus->update($data);
+
+        // Reclassification changes what route-finder legs report and which
+        // discounts apply, and the transit cache is a snapshot — rebuild it
+        // so the change reaches riders without waiting for the next deploy.
+        if ($typeChanged) {
+            try {
+                Artisan::call('transit:refresh-route-cache');
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
 
         // Handle Featured Image
         if ($request->hasFile('featured_image')) {

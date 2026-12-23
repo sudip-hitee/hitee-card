@@ -37,6 +37,9 @@ class UpdateBusRequest extends BaseRequest
                 Rule::unique('buses')->ignore($busId),
             ];
             $rules['merchant_id'] = 'nullable|exists:users,id';
+            // Classification drives discount policy — only super-admins
+            // may reclassify, same as the other structural fields.
+            $rules['vehicle_type'] = ['required', 'string', Rule::exists('vehicle_types', 'key')];
         }
 
         return $rules;
