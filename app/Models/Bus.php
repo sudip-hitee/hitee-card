@@ -11,7 +11,7 @@ class Bus extends Model
 {
     use HasMedia, SoftDeletes;
 
-    protected $fillable = ['name', 'bus_number', 'total_capacity', 'hwid', 'status', 'merchant_id', 'latitude', 'longitude', 'route_id', 'active_fare_id', 'fleet_vehicle_id'];
+    protected $fillable = ['name', 'bus_number', 'total_capacity', 'hwid', 'status', 'vehicle_type', 'merchant_id', 'latitude', 'longitude', 'route_id', 'active_fare_id', 'fleet_vehicle_id'];
 
     protected $appends = ['featured_image_url'];
 

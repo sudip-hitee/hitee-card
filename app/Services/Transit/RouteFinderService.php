@@ -2,6 +2,9 @@
 
 namespace App\Services\Transit;
 
+use App\Models\FareDiscount;
+use App\Models\VehicleType;
+use App\Services\RoutePathService;
 use SplPriorityQueue;
 
 class RouteFinderService
@@ -9,7 +12,7 @@ class RouteFinderService
     public function __construct(
         private TransitRouteCache $cache,
         private WalkingRouter $walkingRouter,
-        private \App\Services\RoutePathService $routePath,
+        private RoutePathService $routePath,
     ) {}
 
     /** @return array<int, array<string, mixed>> */
@@ -27,6 +30,9 @@ class RouteFinderService
      */
     public function plan(array $input): array
     {
+        $passengerCategory = $input['passenger_category'] ?? 'standard';
+        $discountRows = FareDiscount::currentlyEffective()->get();
+        $vehicleTypes = VehicleType::all()->keyBy('key');
         $data = $this->cache->load();
         $fromCoordinate = $this->coordinate($input, 'from');
         $toCoordinate = $this->coordinate($input, 'to');
@@ -107,7 +113,7 @@ class RouteFinderService
                     ? ($geometries[$fingerprint] ?? null)
                     : null;
             }
-            $payload = $this->apiOption($option, $legGeometries);
+            $payload = $this->apiOption($option, $legGeometries, $passengerCategory, $discountRows, $vehicleTypes);
             $payload['access'] = $access;
             $payload['egress'] = $egress;
             $payload['total_walking_distance_km'] = round((float) (($access['distance_km'] ?? 0) + ($egress['distance_km'] ?? 0)), 2);
@@ -354,7 +360,6 @@ class RouteFinderService
 
     /**
      * @param  array{distance_km: float, duration_min: float, source: string, geometry: array<int, mixed>}  $walking
-     *
      * @return array<string, mixed>
      */
     private function walkingLeg(array $coordinate, array $stop, array $walking, string $type): array
@@ -428,41 +433,89 @@ class RouteFinderService
     /**
      * @param  array<int, array<string, mixed>|null>  $legGeometries
      */
-    private function apiOption(array $option, array $legGeometries = []): array
+    private function apiOption(array $option, array $legGeometries = [], string $passengerCategory = 'standard', $discountRows = null, $vehicleTypes = null): array
     {
         $fares = array_column($option, 'fare');
         $complete = ! in_array(null, $fares, true);
         $totalFare = $complete ? array_sum($fares) : null;
 
+        $legPayloads = array_values(array_map(function (int $legIndex) use ($option, $legGeometries, $passengerCategory, $discountRows, $vehicleTypes) {
+            $leg = $option[$legIndex];
+            $vehicleType = $this->dominantVehicleType($leg['route']['buses'] ?? []);
+            $typeRow = $vehicleTypes[$vehicleType] ?? null;
+            $discountPercent = $discountRows !== null
+                ? FareDiscount::percentForRows($discountRows, $passengerCategory, $vehicleType)
+                : 0;
+            $discounted = $leg['fare'] !== null && $discountPercent > 0
+                ? round($leg['fare'] * (100 - $discountPercent) / 100)
+                : $leg['fare'];
+
+            return [
+                'route_id' => $leg['route']['id'],
+                'route_name' => $leg['route']['name'],
+                'buses' => $leg['route']['buses'] ?? [],
+                'direction' => $leg['route']['direction'],
+                'vehicle_type' => $vehicleType,
+                'vehicle_type_label' => $typeRow?->label ?? ucfirst(str_replace('_', ' ', $vehicleType)),
+                // Anything already carrying Hitee validators takes the card;
+                // the type-level flag only ever tightens that default.
+                'supports_nfc' => $typeRow?->supports_nfc ?? true,
+                'fare_pts' => $leg['fare'],
+                'fare' => $this->farePayload($leg['fare'], $leg['fare'] !== null),
+                'fare_available' => $leg['fare'] !== null,
+                'discount_percent' => $discountPercent,
+                'discounted_fare_pts' => $discounted,
+                'discounted_fare' => $this->farePayload($discounted, $leg['fare'] !== null),
+                'distance_km' => round((float) $leg['distance'], 2),
+                'distance_source' => $leg['distance_source'],
+                'from_stop_id' => $leg['from']['id'],
+                'from_stop' => $leg['from']['name'],
+                'to_stop_id' => $leg['to']['id'],
+                'to_stop' => $leg['to']['name'],
+                'intermediates' => $leg['intermediates'],
+                'stops' => $leg['stops'] ?? [],
+                'geometry' => $legGeometries[$legIndex] ?? null,
+                'from_available_lines' => $leg['from_available_lines'],
+                'to_available_lines' => $leg['to_available_lines'],
+            ];
+        }, array_keys($option)));
+
+        $discountedFares = array_column($legPayloads, 'discounted_fare_pts');
+        $discountedComplete = ! in_array(null, $discountedFares, true);
+        $totalDiscounted = $discountedComplete ? array_sum($discountedFares) : null;
+
         return [
             'total_fare_pts' => $totalFare,
             'total_fare' => $this->farePayload($totalFare, $complete),
+            'total_discounted_fare_pts' => $totalDiscounted,
+            'total_discounted_fare' => $this->farePayload($totalDiscounted, $discountedComplete),
+            'passenger_category' => $passengerCategory,
             'total_distance_km' => round((float) array_sum(array_column($option, 'distance')), 2),
-            'legs' => array_values(array_map(function (int $legIndex) use ($option, $legGeometries) {
-                $leg = $option[$legIndex];
-
-                return [
-                    'route_id' => $leg['route']['id'],
-                    'route_name' => $leg['route']['name'],
-                    'buses' => $leg['route']['buses'] ?? [],
-                    'direction' => $leg['route']['direction'],
-                    'fare_pts' => $leg['fare'],
-                    'fare' => $this->farePayload($leg['fare'], $leg['fare'] !== null),
-                    'fare_available' => $leg['fare'] !== null,
-                    'distance_km' => round((float) $leg['distance'], 2),
-                    'distance_source' => $leg['distance_source'],
-                    'from_stop_id' => $leg['from']['id'],
-                    'from_stop' => $leg['from']['name'],
-                    'to_stop_id' => $leg['to']['id'],
-                    'to_stop' => $leg['to']['name'],
-                    'intermediates' => $leg['intermediates'],
-                    'stops' => $leg['stops'] ?? [],
-                    'geometry' => $legGeometries[$legIndex] ?? null,
-                    'from_available_lines' => $leg['from_available_lines'],
-                    'to_available_lines' => $leg['to_available_lines'],
-                ];
-            }, array_keys($option))),
+            'legs' => $legPayloads,
         ];
+    }
+
+    /**
+     * The vehicle class a route leg is operated by — the most common type
+     * across the route's fleet-backed buses, defaulting to 'bus'. Mixed
+     * fleets are rare in practice; the dominant type is what the rider
+     * will almost certainly board.
+     *
+     * @param  array<int, array<string, mixed>>  $buses
+     */
+    private function dominantVehicleType(array $buses): string
+    {
+        $counts = [];
+        foreach ($buses as $bus) {
+            $type = $bus['vehicle_type'] ?? 'bus';
+            $counts[$type] = ($counts[$type] ?? 0) + 1;
+        }
+        if ($counts === []) {
+            return 'bus';
+        }
+        arsort($counts);
+
+        return (string) array_key_first($counts);
     }
 
     /** @return array<string, mixed> */

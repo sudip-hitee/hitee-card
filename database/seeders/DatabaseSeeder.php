@@ -3,8 +3,6 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Artisan;
-use App\Models\User;
 
 class DatabaseSeeder extends Seeder
 {
@@ -22,11 +20,13 @@ class DatabaseSeeder extends Seeder
             HiteeSolutionMerchantSeeder::class,
             SubscriptionModelSeeder::class,
             NotificationTemplateSeeder::class,
-            
+
             // 1. COMPREHENSIVE DATA INGESTION
             JsonDataSeeder::class,
 
             // 2. Create Buses and link to Routes
+            VehicleTypeSeeder::class,
+            FareDiscountSeeder::class,
             BusSeeder::class,
 
             // 3. Create other assets
@@ -42,7 +42,7 @@ class DatabaseSeeder extends Seeder
             CardSeeder::class,
             UltraRealisticTransitSeeder::class,
         ]);
-        
+
         $this->command->info('Database thoroughly seeded with all modules!');
     }
 }

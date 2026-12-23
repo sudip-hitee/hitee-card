@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Api\Customer;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Http\Requests\UpdateProfileRequest;
+use App\Models\KycVerification;
 use App\Models\Setting;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @group CustomerApi
+ *
  * @subgroup Profile
  */
 class ProfileController extends Controller
@@ -21,14 +22,14 @@ class ProfileController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
-        
+
         // Ensure we are using an access token, not a refresh token
-        if (!$request->user()->currentAccessToken()->can('access')) {
+        if (! $request->user()->currentAccessToken()->can('access')) {
             return apiResponse(false, __('messages.invalid_token_type'), '', 403);
         }
 
         $user->load(['roles', 'activeCard']);
-        
+
         // Fetch last trip detail
         $lastRide = $user->rides()
             ->with(['tapIn:id,resolved_location_name,created_at', 'tapOut:id,resolved_location_name,created_at', 'merchant:id,name'])
@@ -52,9 +53,9 @@ class ProfileController extends Controller
             'roles' => $user->roles->pluck('name'),
             'stats' => [
                 'current_balance' => (float) $totalBalance,
-                'total_trips'     => $totalTrips,
-                'total_parking'   => $totalParking,
-                'lifetime_spent'  => (float) $user->balanceOuts()->sum('amount'),
+                'total_trips' => $totalTrips,
+                'total_parking' => $totalParking,
+                'lifetime_spent' => (float) $user->balanceOuts()->sum('amount'),
             ],
             'active_card' => $user->activeCard ? [
                 'id' => $user->activeCard->id,
@@ -78,11 +79,11 @@ class ProfileController extends Controller
                 'date' => $lastRide->created_at?->toISOString(),
             ] : null,
             'settings' => [
-                'terms_url'     => Setting::get('terms_url', 'https://hitee.ai/terms'),
-                'policy_url'    => Setting::get('policy_url', 'https://hitee.ai/privacy'),
+                'terms_url' => Setting::get('terms_url', 'https://hitee.ai/terms'),
+                'policy_url' => Setting::get('policy_url', 'https://hitee.ai/privacy'),
                 'support_email' => Setting::get('support_email', 'support@hitee.ai'),
                 'support_phone' => Setting::get('support_phone', '+977-1-1234567'),
-            ]
+            ],
         ];
 
         return apiResponse(true, __('messages.profile_fetched'), $data);
@@ -94,9 +95,9 @@ class ProfileController extends Controller
     public function update(UpdateProfileRequest $request)
     {
         $user = $request->user();
-        
+
         // Ensure we are using an access token, not a refresh token
-        if (!$request->user()->currentAccessToken()->can('access')) {
+        if (! $request->user()->currentAccessToken()->can('access')) {
             return apiResponse(false, __('messages.invalid_token_type'), '', 403);
         }
 
@@ -146,12 +147,12 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return apiResponse(false, __('messages.current_password_mismatch'), '', 400);
         }
 
         $user->update([
-            'password' => Hash::make($request->new_password)
+            'password' => Hash::make($request->new_password),
         ]);
 
         logActivity('password_update', 'User updated password via API', [], $user->id);
@@ -161,45 +162,45 @@ class ProfileController extends Controller
 
     /**
      * GET /api/profile/rides
-     * 
+     *
      * Returns a paginated list of completed rides for the authenticated user.
      */
     public function rides(Request $request)
     {
         $perPage = (int) $request->get('perPage', 5);
-        
+
         $rides = $request->user()->rides()
             ->where('status', 'completed')
             ->with(['tapIn', 'tapOut', 'merchant:id,name'])
             ->latest()
             ->paginate($perPage);
 
-        $mapped = collect($rides->items())->map(fn($ride) => [
-            'id'         => $ride->id,
-            'fare_pts'   => (float) $ride->fare_amount,
-            'merchant'   => $ride->merchant?->name,
-            'tap_in'     => $ride->tapIn ? [
+        $mapped = collect($rides->items())->map(fn ($ride) => [
+            'id' => $ride->id,
+            'fare_pts' => (float) $ride->fare_amount,
+            'merchant' => $ride->merchant?->name,
+            'tap_in' => $ride->tapIn ? [
                 'location' => $ride->tapIn->resolved_location_name,
-                'time'     => $ride->tapIn->created_at?->toISOString(),
+                'time' => $ride->tapIn->created_at?->toISOString(),
             ] : null,
-            'tap_out'    => $ride->tapOut ? [
+            'tap_out' => $ride->tapOut ? [
                 'location' => $ride->tapOut->resolved_location_name,
-                'time'     => $ride->tapOut->created_at?->toISOString(),
+                'time' => $ride->tapOut->created_at?->toISOString(),
             ] : null,
-            'date'       => $ride->created_at?->toISOString(),
+            'date' => $ride->created_at?->toISOString(),
         ]);
 
         return apiResponse(true, 'Rides fetched successfully', $mapped, 200, [], [
-            'total'        => $rides->total(),
-            'per_page'     => $rides->perPage(),
+            'total' => $rides->total(),
+            'per_page' => $rides->perPage(),
             'current_page' => $rides->currentPage(),
-            'last_page'    => $rides->lastPage(),
+            'last_page' => $rides->lastPage(),
         ]);
     }
 
     /**
      * GET /api/profile/taps
-     * 
+     *
      * Returns a paginated list of raw taps for the authenticated user.
      */
     public function taps(Request $request)
@@ -211,30 +212,30 @@ class ProfileController extends Controller
             ->latest()
             ->paginate($perPage);
 
-        $mapped = collect($taps->items())->map(fn($tap) => [
-            'id'            => $tap->id,
-            'type'          => $tap->type, // 'in' | 'out'
-            'location'      => $tap->resolved_location_name,
-            'card_number'   => $tap->card?->card_number,
+        $mapped = collect($taps->items())->map(fn ($tap) => [
+            'id' => $tap->id,
+            'type' => $tap->type, // 'in' | 'out'
+            'location' => $tap->resolved_location_name,
+            'card_number' => $tap->card?->card_number,
             'merchant_name' => $tap->merchant?->name,
-            'date'          => $tap->created_at?->toISOString(),
+            'date' => $tap->created_at?->toISOString(),
         ]);
 
         return apiResponse(true, 'Tap logs fetched successfully', $mapped, 200, [], [
-            'total'        => $taps->total(),
-            'per_page'     => $taps->perPage(),
+            'total' => $taps->total(),
+            'per_page' => $taps->perPage(),
             'current_page' => $taps->currentPage(),
-            'last_page'    => $taps->lastPage(),
+            'last_page' => $taps->lastPage(),
         ]);
-        }
+    }
 
-        /**
-        * POST /api/profile/language
-        * 
-        * Update user's preferred language.
-        */
-        public function updateLanguage(Request $request)
-        {
+    /**
+     * POST /api/profile/language
+     *
+     * Update user's preferred language.
+     */
+    public function updateLanguage(Request $request)
+    {
         $request->validate([
             'language' => 'required|string|in:en,ne',
         ]);
@@ -242,15 +243,15 @@ class ProfileController extends Controller
         $request->user()->update(['preferred_language' => $request->language]);
 
         return apiResponse(true, __('messages.language_updated'));
-        }
+    }
 
-        /**
-        * POST /api/profile/notifications
-        * 
-        * Update user's notification preference.
-        */
-        public function updateNotification(Request $request)
-        {
+    /**
+     * POST /api/profile/notifications
+     *
+     * Update user's notification preference.
+     */
+    public function updateNotification(Request $request)
+    {
         $request->validate([
             'enabled' => 'required|boolean',
         ]);
@@ -266,10 +267,12 @@ class ProfileController extends Controller
     public function status(Request $request)
     {
         $user = $request->user();
-        
+
         return apiResponse(true, 'Status fetched successfully', [
-            'has_card'   => $user->cards()->exists(),
+            'has_card' => $user->cards()->exists(),
             'kyc_status' => $user->kyc_status ?? 'unverified',
+            'kyc_type' => $user->approvedKycVerification?->kyc_type,
+            'passenger_category' => $user->passenger_category,
         ]);
     }
 
@@ -280,9 +283,9 @@ class ProfileController extends Controller
     {
         $request->validate([
             'full_name' => 'required|string|max:255',
-            'id_type'   => 'required|string',
+            'id_type' => 'required|string',
             'id_number' => 'required|string|max:255',
-            'kyc_type'  => 'required|in:student,old_age,tourist,standard',
+            'kyc_type' => 'required|in:student,old_age,tourist,standard',
         ]);
 
         $user = $request->user();
@@ -291,22 +294,21 @@ class ProfileController extends Controller
         if ($user->kycVerification()->whereIn('status', ['requested', 'approved'])->exists()) {
             return apiResponse(false, 'You already have a pending or approved KYC request.', '', 400);
         }
-        
+
         // Create new KYC record
-        \App\Models\KycVerification::create([
-            'user_id'   => $user->id,
+        KycVerification::create([
+            'user_id' => $user->id,
             'full_name' => $request->full_name,
-            'id_type'   => $request->id_type,
+            'id_type' => $request->id_type,
             'id_number' => $request->id_number,
-            'kyc_type'  => $request->kyc_type,
-            'status'    => 'requested',
+            'kyc_type' => $request->kyc_type,
+            'status' => 'requested',
         ]);
 
         logActivity('kyc_submission', 'User submitted KYC for verification via API', [
-            'kyc_type' => $request->kyc_type
+            'kyc_type' => $request->kyc_type,
         ], $user->id);
 
         return apiResponse(true, 'KYC submitted successfully. Our team will verify it shortly.');
     }
 }
-

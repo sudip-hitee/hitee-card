@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bus;
 use App\Models\Parking;
 use App\Models\Route as TransitRoute;
+use App\Models\RouteStop;
 use App\Services\RoutePathService;
 use App\Services\RoutingService;
 use Illuminate\Http\Request;
@@ -114,6 +115,7 @@ class HomepageController extends Controller
                 'id' => $bus->id,
                 'name' => $bus->name,
                 'bus_number' => $bus->bus_number,
+                'vehicle_type' => $bus->vehicle_type ?? 'bus',
                 'latitude' => (float) $bus->latitude,
                 'longitude' => (float) $bus->longitude,
                 'total_capacity' => (int) $bus->total_capacity,
@@ -181,6 +183,7 @@ class HomepageController extends Controller
             'id' => $bus->id,
             'name' => $bus->name,
             'bus_number' => $bus->bus_number,
+            'vehicle_type' => $bus->vehicle_type ?? 'bus',
             'status' => $bus->status,
             'latitude' => $bus->latitude,
             'longitude' => $bus->longitude,
@@ -384,6 +387,7 @@ class HomepageController extends Controller
             'id' => $bus->id,
             'name' => $bus->name,
             'bus_number' => $bus->bus_number,
+            'vehicle_type' => $bus->vehicle_type ?? 'bus',
             'total_capacity' => (int) $bus->total_capacity,
             'current_occupancy' => (int) $bus->ongoing_rides_count,
             'status' => $bus->status,
@@ -460,7 +464,7 @@ class HomepageController extends Controller
             if ($stopId === null) {
                 $lat = $request->get("{$prefix}_latitude");
                 $lng = $request->get("{$prefix}_longitude");
-                $nearest = \App\Models\RouteStop::query()
+                $nearest = RouteStop::query()
                     ->selectRaw('stop_id, (6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))) AS distance', [$lat, $lng, $lat])
                     ->orderBy('distance')
                     ->first();

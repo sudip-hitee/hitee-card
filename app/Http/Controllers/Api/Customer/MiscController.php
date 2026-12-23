@@ -296,14 +296,21 @@ class MiscController extends Controller
             'from_longitude' => 'required_with:from_latitude|nullable|numeric|between:-180,180',
             'to_latitude' => 'required_with:to_longitude|nullable|numeric|between:-90,90',
             'to_longitude' => 'required_with:to_latitude|nullable|numeric|between:-180,180',
+            'passenger_category' => 'nullable|string|in:student,old_age,tourist,standard',
         ]);
 
         try {
-            $options = app(RouteFinderService::class)->plan($request->only([
+            $input = $request->only([
                 'from_stop_id', 'to_stop_id',
                 'from_latitude', 'from_longitude',
                 'to_latitude', 'to_longitude',
-            ]));
+            ]);
+            // What-if exploration uses the requested category; otherwise the
+            // rider's own verified KYC decides which fares they see.
+            $input['passenger_category'] = $request->input('passenger_category')
+                ?? $request->user()?->passenger_category
+                ?? 'standard';
+            $options = app(RouteFinderService::class)->plan($input);
         } catch (\InvalidArgumentException $exception) {
             return apiResponse(false, $exception->getMessage(), '', 400);
         }

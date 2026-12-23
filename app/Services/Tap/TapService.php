@@ -5,6 +5,7 @@ namespace App\Services\Tap;
 use App\Enums\CardStatus;
 use App\Models\Bus;
 use App\Models\Card;
+use App\Models\FareDiscount;
 use App\Models\FareMatrix;
 use App\Models\Parking;
 use App\Models\Ride;
@@ -52,10 +53,11 @@ class TapService
      * Process a tap: detects tap-in vs tap-out from the card's ongoing
      * ride, inside a transaction with pessimistic locking.
      *
-     * @param Card              $card   resolved card (adapter validates
-     *                                  existence, status, card-number check)
-     * @param Bus|Parking|null  $asset  resolved bus/parking, or null when
-     *                                  the caller tolerates asset-less taps
+     * @param  Card  $card  resolved card (adapter validates
+     *                      existence, status, card-number check)
+     * @param  Bus|Parking|null  $asset  resolved bus/parking, or null when
+     *                                   the caller tolerates asset-less taps
+     *
      * @throws TapRejected
      */
     public function tap(Card $card, Bus|Parking|null $asset, ?float $lat, ?float $lon): TapOutcome
@@ -205,7 +207,7 @@ class TapService
             'longitude' => $lon,
         ]);
 
-        $fareAmount = $this->calculateFare($ride, $tapOut, $asset);
+        $fareAmount = $this->calculateFare($ride, $tapOut, $asset, $user);
 
         $balanceBefore = (float) $this->walletBalance($card, $user);
         $shortfall = max(0, $fareAmount - $balanceBefore);
@@ -331,12 +333,12 @@ class TapService
         return ['id' => null, 'name' => 'Unknown'];
     }
 
-    private function calculateFare(Ride $ride, Tap $tapOut, Bus|Parking|null $asset): float
+    private function calculateFare(Ride $ride, Tap $tapOut, Bus|Parking|null $asset, $user = null): float
     {
         $tapIn = $ride->tapIn;
 
         if ($ride->reference_type === Bus::class) {
-            return $this->calculateBusFare($ride, $tapIn, $tapOut);
+            return $this->calculateBusFare($ride, $tapIn, $tapOut, $user);
         }
 
         if ($ride->reference_type === Parking::class) {
@@ -346,13 +348,14 @@ class TapService
         return self::FARE_NO_ASSET;
     }
 
-    private function calculateBusFare(Ride $ride, ?Tap $tapIn, Tap $tapOut): float
+    private function calculateBusFare(Ride $ride, ?Tap $tapIn, Tap $tapOut, $user = null): float
     {
+        $bus = Bus::find($ride->reference_id);
+
         if (! $tapIn?->stop_id || ! $tapOut->stop_id || $tapIn->stop_id === $tapOut->stop_id) {
-            return self::FARE_SAME_STOP;
+            return $this->discounted(self::FARE_SAME_STOP, $user, $bus);
         }
 
-        $bus = Bus::find($ride->reference_id);
         $matrix = $bus?->active_fare_id
             ? FareMatrix::where('fare_id', $bus->active_fare_id)
                 ->where('from_stop_id', $tapIn->stop_id)
@@ -360,7 +363,22 @@ class TapService
                 ->first()
             : null;
 
-        return $matrix ? (float) $matrix->amount : self::FARE_FALLBACK;
+        return $this->discounted($matrix ? (float) $matrix->amount : self::FARE_FALLBACK, $user, $bus);
+    }
+
+    /**
+     * Apply the regulatory discount for the rider's approved KYC category
+     * (student/old_age) on the vehicle class. Unverified or standard riders
+     * resolve to the 'standard' category, which has no discount rows and
+     * therefore pays full fare. Orphaned cards (no user) pay full fare.
+     */
+    private function discounted(float $baseFare, $user, ?Bus $bus): float
+    {
+        if (! $user) {
+            return $baseFare;
+        }
+
+        return FareDiscount::apply($baseFare, $user->passenger_category, $bus?->vehicle_type);
     }
 
     private function calculateParkingFare(?Tap $tapIn, Tap $tapOut, $parkingId): float

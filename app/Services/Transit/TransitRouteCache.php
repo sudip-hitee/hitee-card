@@ -46,6 +46,7 @@ class TransitRouteCache
                         'id' => (int) $bus->id,
                         'bus_number' => $bus->bus_number,
                         'name' => $bus->name,
+                        'vehicle_type' => $bus->vehicle_type ?? 'bus',
                     ])->values()->all(),
                     'name' => $route->name,
                     'direction' => $route->direction,

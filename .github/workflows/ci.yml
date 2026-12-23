@@ -118,6 +118,16 @@ jobs:
             # Run migrations
             php artisan migrate --force
 
+            # Lookup/policy seeders are idempotent (updateOrCreate) — safe on
+            # every deploy, and required so fare discounts and vehicle type
+            # metadata exist at all.
+            php artisan db:seed --class=VehicleTypeSeeder --force
+            php artisan db:seed --class=FareDiscountSeeder --force
+
+            # Rebuild the transit cache so route-finder legs carry fresh bus
+            # and vehicle-type data after each deploy.
+            php artisan transit:refresh-route-cache
+
             # Restart queue worker if running
             php artisan queue:restart
 
