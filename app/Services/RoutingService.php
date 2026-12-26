@@ -139,7 +139,7 @@ class RoutingService
                 continue;
             }
 
-            if ($ttl > 0 && ($cached = Cache::get($this->routeCacheKey($pairKey))) !== null) {
+            if ($ttl > 0 && ($cached = Cache::get($this->routeCacheKey($pairKey, $includeGeometry))) !== null) {
                 $legs[$pairKey] = $cached;
             } else {
                 $missing[$pairKey] = true;
@@ -166,7 +166,7 @@ class RoutingService
                     : null;
 
                 if ($leg !== null && $ttl > 0) {
-                    Cache::put($this->routeCacheKey($pairKey), $leg, $ttl);
+                    Cache::put($this->routeCacheKey($pairKey, $includeGeometry), $leg, $ttl);
                 }
 
                 $legs[$pairKey] = $leg;
@@ -395,9 +395,9 @@ class RoutingService
             ->all();
     }
 
-    private function routeCacheKey(string $coords): string
+    private function routeCacheKey(string $coords, bool $includeGeometry = true): string
     {
-        return 'osrm_route:'.md5($this->baseUrl().'|'.config('services.osrm.profile', 'driving').'|'.$coords);
+        return 'osrm_route:'.md5($this->baseUrl().'|'.config('services.osrm.profile', 'driving').'|'.($includeGeometry ? 'geom' : 'meta').'|'.$coords);
     }
 
     private function pathCacheTtl(): int

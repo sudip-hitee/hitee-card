@@ -7,6 +7,7 @@ use App\Models\Route;
 use App\Models\Stop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -264,5 +265,54 @@ class RoutePathApiTest extends TestCase
         $this->assertNull($legs[0]['duration_min']);
         $this->assertEquals(2.0, $legs[1]['distance_km']);
         $this->assertGreaterThan(0.5, $legs[0]['distance_km']);
+    }
+
+    public function test_metadata_only_resolution_does_not_poison_later_geometry_requests(): void
+    {
+        config(['services.osrm.base_url' => 'https://osrm.test']);
+        // Caching stays ENABLED here — the regression this guards against only
+        // exists when legs are cached: a metadata-first fetch (transit cache
+        // rebuild) used to satisfy a later geometry request with empty
+        // coordinates, silently straight-lining plotted routes for a day.
+        config(['services.osrm.path_cache_ttl' => 3600]);
+
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            if (! preg_match('#/route/v1/driving/([^?]+)#', $request->url(), $matches)) {
+                return Http::response(['code' => 'Bad'], 400);
+            }
+
+            $points = array_map(
+                fn ($pair) => array_map('floatval', explode(',', $pair)),
+                explode(';', urldecode($matches[1]))
+            );
+            $a = $points[0];
+            $b = $points[count($points) - 1];
+            $withGeometry = str_contains($request->url(), 'overview=full');
+
+            return Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 2000,
+                    'duration' => 300,
+                    'geometry' => [
+                        'type' => 'LineString',
+                        'coordinates' => $withGeometry ? [$a, $b] : [],
+                    ],
+                    'legs' => [['distance' => 2000, 'duration' => 300]],
+                ]],
+            ]);
+        });
+        [, $route] = $this->createRoutedBus();
+
+        // Metadata-first resolution, as the transit cache rebuild does.
+        Artisan::call('transit:refresh-route-cache');
+
+        // A later geometry request must still carry real coordinates.
+        $response = $this->getJson('/api/routes/'.$route->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.path.source', 'road');
+        $this->assertNotEmpty($response->json('content.path.coordinates'));
     }
 }
