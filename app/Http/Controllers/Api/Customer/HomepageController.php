@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Bus;
 use App\Models\Parking;
+use App\Models\Route;
 use App\Models\Route as TransitRoute;
 use App\Models\RouteStop;
 use App\Services\RoutePathService;
@@ -152,7 +153,7 @@ class HomepageController extends Controller
         $perPage = (int) $request->get('perPage', 2);
         $perPage = max(1, min($perPage, 100));
 
-        $query = Bus::with(['merchant:id,name', 'route:id,name,direction'])
+        $query = Bus::with(['merchant:id,name', 'route:id,name,direction,pair_route_id'])
             ->withCount('ongoingRides')
             ->where('status', 'active')
             ->fleetBacked();
@@ -179,6 +180,27 @@ class HomepageController extends Controller
             $buses = $query->orderBy('name')->paginate($perPage);
         }
 
+        // Resolve shuttle pairings in one query for the whole page instead
+        // of one per row — the catalog is small and mostly convention-paired.
+        $routeCatalog = Route::select('id', 'name', 'direction', 'pair_route_id')->get();
+        $byNameDirection = $routeCatalog->keyBy(fn ($r) => $r->direction.'|'.$r->name);
+        $pairIdFor = function ($route) use ($routeCatalog, $byNameDirection) {
+            if (! $route) {
+                return null;
+            }
+            if ($route->pair_route_id) {
+                return $routeCatalog->firstWhere('id', $route->pair_route_id)?->id;
+            }
+            if ($route->direction === 'circular'
+                || ! preg_match('/^(.*)\((Going|Return)\)\s*$/', (string) $route->name, $m)) {
+                return null;
+            }
+            $suffix = $route->direction === 'inbound' ? '(Return)' : '(Going)';
+            $opposite = $route->direction === 'inbound' ? 'outbound' : 'inbound';
+
+            return $byNameDirection->get($opposite.'|'.trim($m[1]).' '.$suffix)?->id;
+        };
+
         $mapped = collect($buses->items())->map(fn ($bus) => [
             'id' => $bus->id,
             'name' => $bus->name,
@@ -191,6 +213,8 @@ class HomepageController extends Controller
             'duration_min' => isset($bus->duration_min) && $bus->duration_min !== null ? round((float) $bus->duration_min, 1) : null,
             'distance_source' => $bus->distance_source ?? null,
             'merchant' => $bus->merchant?->name,
+            'current_direction' => $bus->current_direction,
+            'pair_route_id' => $pairIdFor($bus->route),
             'route' => $bus->route ? [
                 'id' => $bus->route->id,
                 'name' => $bus->route->name,

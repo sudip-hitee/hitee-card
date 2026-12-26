@@ -112,4 +112,17 @@ class BusDirectionApiTest extends TestCase
             ->assertJsonPath('content.active_route.id', $going->id)
             ->assertJsonPath('content.heading_to', 'Northend');
     }
+
+    public function test_bus_listing_exposes_direction_and_pair_fields(): void
+    {
+        [$bus, $going, $return] = $this->createShuttleBus();
+        $bus->forceFill(['current_direction' => 'outbound'])->save();
+
+        $response = $this->getJson('/api/buses?perPage=100');
+
+        $response->assertStatus(200);
+        $row = collect($response->json('content'))->firstWhere('id', $bus->id);
+        $this->assertSame('outbound', $row['current_direction']);
+        $this->assertSame($return->id, $row['pair_route_id']);
+    }
 }
