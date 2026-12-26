@@ -5,6 +5,7 @@ namespace App\Services\Fleet;
 use App\Events\BusLocationUpdated;
 use App\Models\Bus;
 use App\Models\BusLocation;
+use App\Services\DirectionDetectionService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,12 @@ class FleetLocationSync
             ])->save();
 
             try {
+                app(DirectionDetectionService::class)->updateBus($bus);
+            } catch (Throwable $e) {
+                Log::warning('fleet integration: direction detection failed', ['bus_id' => $bus->id, 'error' => $e->getMessage()]);
+            }
+
+            try {
                 broadcast(new BusLocationUpdated(
                     $bus->id,
                     (float) $position['lat'],
@@ -88,6 +95,7 @@ class FleetLocationSync
                     array_key_exists('valid', $position) ? ! (bool) $position['valid'] : (bool) ($position['approximate'] ?? false),
                     $data['status'] ?? null,
                     array_key_exists('ignition', $position) ? (bool) $position['ignition'] : null,
+                    $bus->current_direction,
                 ));
             } catch (Throwable $e) {
                 Log::warning('fleet integration: local position broadcast failed', ['bus_id' => $bus->id, 'error' => $e->getMessage()]);

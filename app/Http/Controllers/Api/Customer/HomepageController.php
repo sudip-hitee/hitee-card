@@ -370,6 +370,7 @@ class HomepageController extends Controller
         $bus = Bus::fleetBacked()->with([
             'merchant:id,name',
             'route.stops',
+            'route.pair',
             'activeFare.matrices.fromStop',
             'activeFare.matrices.toStop',
             'currentPosition',
@@ -383,6 +384,26 @@ class HomepageController extends Controller
         $routePathService = app(RoutePathService::class);
         $routePath = $includePath && $bus->route ? $routePathService->forStops($bus->route->stops) : null;
 
+        // Direction-aware routing: when detection has confidently placed the
+        // bus on the opposite half of its shuttle service, active_route is
+        // the paired direction — its stops and geometry are what the vehicle
+        // is actually running right now.
+        $activeRoute = $bus->route;
+        if ($bus->route && $bus->current_direction && $bus->current_direction !== $bus->route->direction) {
+            $pair = $bus->route->resolvedPair();
+            if ($pair && $pair->direction === $bus->current_direction) {
+                $activeRoute = $pair;
+            }
+        }
+        $activeRoutePath = null;
+        if ($activeRoute && $includePath) {
+            $activeRoutePath = $activeRoute->id === $bus->route?->id
+                ? $routePath
+                : $routePathService->forStops($activeRoute->stops);
+        }
+        $activeRouteStops = $activeRoute ? $activeRoute->stops : collect();
+        $terminusStop = $activeRouteStops->last();
+
         $data = [
             'id' => $bus->id,
             'name' => $bus->name,
@@ -393,6 +414,21 @@ class HomepageController extends Controller
             'status' => $bus->status,
             'latitude' => $bus->latitude,
             'longitude' => $bus->longitude,
+            'current_direction' => $bus->current_direction,
+            'heading_to' => $bus->current_direction && $terminusStop ? $terminusStop->stop_name : null,
+            'active_route' => $activeRoute ? [
+                'id' => $activeRoute->id,
+                'name' => $activeRoute->name,
+                'direction' => $activeRoute->direction,
+                'stops' => $activeRouteStops->map(fn ($s) => [
+                    'id' => $s->id,
+                    'name' => $s->stop_name,
+                    'latitude' => $s->latitude,
+                    'longitude' => $s->longitude,
+                    'order' => $s->order,
+                ]),
+                'path' => $activeRoutePath ? $routePathService->apiPayload($activeRoutePath) : null,
+            ] : null,
             'current_position' => $bus->currentPosition ? [
                 'latitude' => (float) $bus->currentPosition->latitude,
                 'longitude' => (float) $bus->currentPosition->longitude,
