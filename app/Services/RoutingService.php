@@ -69,13 +69,24 @@ class RoutingService
      * Road-following routes for many ordered waypoint sets, fetched concurrently.
      * Keys are preserved so callers can use route IDs.
      *
+     * Each consecutive stop pair is routed as an isolated two-point leg rather
+     * than feeding the whole sequence to one multi-waypoint request. OSRM's
+     * multi-waypoint routing treats the trip as continuous, and one-way or
+     * turn restrictions at intermediate stops then force phantom detours that
+     * no vehicle actually drives (a bus standing at the curb may depart in any
+     * direction). Two-point legs are immune to that artifact, cache per pair —
+     * shared corridors across routes reuse them — and fail independently, so
+     * one unroutable leg degrades to a straight segment instead of poisoning
+     * the whole route.
+     *
      * @param  array<array-key, array<int, array{lat: float, lng: float}>>  $waypointSets
      * @return array<array-key, array<string, mixed>|null>
      */
     public function routesThrough(array $waypointSets, bool $includeGeometry = true): array
     {
         $results = [];
-        $missing = [];
+        $setPairs = [];
+        $pairLookup = [];
 
         foreach ($waypointSets as $key => $waypoints) {
             $waypoints = $this->normalizeWaypoints($waypoints);
@@ -85,46 +96,187 @@ class RoutingService
                 continue;
             }
 
-            $coords = implode(';', array_map(fn ($point) => "{$point['lng']},{$point['lat']}", $waypoints));
-            $ttl = $this->pathCacheTtl();
-            $cacheKey = $this->routeCacheKey($coords);
-
-            if ($ttl > 0 && ($cached = Cache::get($cacheKey)) !== null) {
-                $results[$key] = $cached;
-            } else {
-                $missing[$key] = $coords;
+            $setPairs[$key] = [];
+            for ($i = 1; $i < count($waypoints); $i++) {
+                $from = $waypoints[$i - 1];
+                $to = $waypoints[$i];
+                $pairKey = "{$from['lng']},{$from['lat']};{$to['lng']},{$to['lat']}";
+                $pairLookup[$pairKey] = ['from' => $from, 'to' => $to];
+                $setPairs[$key][] = $pairKey;
             }
         }
 
-        if ($missing === []) {
-            return $results;
-        }
+        $legResults = $this->legsThrough($pairLookup, $includeGeometry);
 
-        $profile = config('services.osrm.profile', 'driving');
-        $timeout = (float) config('services.osrm.timeout', 4);
-        $responses = Http::pool(function ($pool) use ($missing, $profile, $timeout, $includeGeometry) {
-            foreach ($missing as $key => $coords) {
-                $pool->as((string) $key)->timeout($timeout)->get(
-                    "{$this->baseUrl()}/route/v1/{$profile}/{$coords}",
-                    ['overview' => $includeGeometry ? 'full' : 'false', 'geometries' => 'geojson', 'steps' => 'false']
-                );
-            }
-        }, 5);
-
-        foreach ($missing as $key => $coords) {
-            $response = $responses[$key] ?? null;
-            $route = $response instanceof Response
-                ? $this->parseRouteResponse($response, $includeGeometry)
-                : null;
-
-            if ($route !== null && ($ttl = $this->pathCacheTtl()) > 0) {
-                Cache::put($this->routeCacheKey($coords), $route, $ttl);
-            }
-
-            $results[$key] = $route;
+        foreach ($setPairs as $key => $pairKeys) {
+            $results[$key] = $this->assembleRoute($pairKeys, $pairLookup, $legResults);
         }
 
         return $results;
+    }
+
+    /**
+     * Fetch every unique stop pair as an isolated two-point leg, using the
+     * per-pair cache where warm and pooling the rest concurrently.
+     *
+     * @param  array<string, array{from: array{lat: float, lng: float}, to: array{lat: float, lng: float}}>  $pairLookup
+     * @return array<string, array<string, mixed>|null>
+     */
+    private function legsThrough(array $pairLookup, bool $includeGeometry): array
+    {
+        $legs = [];
+        $missing = [];
+        $ttl = $this->pathCacheTtl();
+
+        foreach ($pairLookup as $pairKey => $pair) {
+            if ($pair['from']['lat'] === $pair['to']['lat'] && $pair['from']['lng'] === $pair['to']['lng']) {
+                $legs[$pairKey] = [
+                    'coordinates' => [],
+                    'distance_km' => 0.0,
+                    'duration_min' => 0.0,
+                ];
+
+                continue;
+            }
+
+            if ($ttl > 0 && ($cached = Cache::get($this->routeCacheKey($pairKey))) !== null) {
+                $legs[$pairKey] = $cached;
+            } else {
+                $missing[$pairKey] = true;
+            }
+        }
+
+        if ($missing !== []) {
+            $profile = config('services.osrm.profile', 'driving');
+            $timeout = (float) config('services.osrm.timeout', 4);
+            $baseUrl = $this->baseUrl();
+            $responses = Http::pool(function ($pool) use ($missing, $profile, $timeout, $includeGeometry, $baseUrl) {
+                foreach (array_keys($missing) as $pairKey) {
+                    $pool->as($pairKey)->timeout($timeout)->get(
+                        "{$baseUrl}/route/v1/{$profile}/{$pairKey}",
+                        ['overview' => $includeGeometry ? 'full' : 'false', 'geometries' => 'geojson', 'steps' => 'false']
+                    );
+                }
+            }, 5);
+
+            foreach (array_keys($missing) as $pairKey) {
+                $response = $responses[$pairKey] ?? null;
+                $leg = $response instanceof Response
+                    ? $this->parseLegResponse($response, $includeGeometry)
+                    : null;
+
+                if ($leg !== null && $ttl > 0) {
+                    Cache::put($this->routeCacheKey($pairKey), $leg, $ttl);
+                }
+
+                $legs[$pairKey] = $leg;
+            }
+        }
+
+        return $legs;
+    }
+
+    /**
+     * Concatenate per-leg results into one continuous path. Legs that failed
+     * to route degrade to a straight segment with haversine distance so the
+     * legs array always aligns with the stop sequence; a route whose legs all
+     * failed reports null so callers fall back to their straight-line path.
+     *
+     * @param  array<int, string>  $pairKeys
+     * @param  array<string, array{from: array{lat: float, lng: float}, to: array{lat: float, lng: float}}>  $pairLookup
+     * @param  array<string, array<string, mixed>|null>  $legResults
+     * @return array<string, mixed>|null
+     */
+    private function assembleRoute(array $pairKeys, array $pairLookup, array $legResults): ?array
+    {
+        $coordinates = [];
+        $legs = [];
+        $distance = 0.0;
+        $duration = 0.0;
+        $durationComplete = true;
+        $routedLegs = 0;
+
+        foreach ($pairKeys as $pairKey) {
+            $pair = $pairLookup[$pairKey];
+            $leg = $legResults[$pairKey] ?? null;
+
+            if ($leg !== null) {
+                $routedLegs++;
+                $legCoordinates = $leg['coordinates'] ?? [];
+                $legDistance = (float) $leg['distance_km'];
+                $legDuration = $leg['duration_min'] ?? null;
+            } else {
+                $legCoordinates = [
+                    ['latitude' => $pair['from']['lat'], 'longitude' => $pair['from']['lng']],
+                    ['latitude' => $pair['to']['lat'], 'longitude' => $pair['to']['lng']],
+                ];
+                $legDistance = $this->haversineKm($pair['from'], $pair['to']);
+                $legDuration = null;
+            }
+
+            foreach ($legCoordinates as $index => $coordinate) {
+                if ($coordinates !== [] && $index === 0) {
+                    $last = end($coordinates);
+                    if ($last['latitude'] === $coordinate['latitude'] && $last['longitude'] === $coordinate['longitude']) {
+                        continue;
+                    }
+                }
+                $coordinates[] = $coordinate;
+            }
+
+            $distance += $legDistance;
+            if ($legDuration === null) {
+                $durationComplete = false;
+            } else {
+                $duration += $legDuration;
+            }
+            $legs[] = ['distance_km' => $legDistance, 'duration_min' => $legDuration];
+        }
+
+        if ($routedLegs === 0) {
+            return null;
+        }
+
+        return [
+            'coordinates' => $coordinates,
+            'distance_km' => $distance,
+            'duration_min' => $durationComplete ? $duration : null,
+            'legs' => $legs,
+        ];
+    }
+
+    /**
+     * Parse one isolated two-point leg response into the shared leg shape.
+     *
+     * @return array{coordinates: array<int, array{latitude: float, longitude: float}>, distance_km: float, duration_min: float|null}|null
+     */
+    private function parseLegResponse(Response $response, bool $includeGeometry): ?array
+    {
+        $route = $this->parseRouteResponse($response, $includeGeometry);
+        if ($route === null) {
+            return null;
+        }
+
+        return [
+            'coordinates' => $route['coordinates'],
+            'distance_km' => (float) $route['distance_km'],
+            'duration_min' => $route['duration_min'],
+        ];
+    }
+
+    /**
+     * @param  array{lat: float, lng: float}  $from
+     * @param  array{lat: float, lng: float}  $to
+     */
+    private function haversineKm(array $from, array $to): float
+    {
+        $earthRadius = 6371;
+        $dLat = deg2rad($to['lat'] - $from['lat']);
+        $dLng = deg2rad($to['lng'] - $from['lng']);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($from['lat'])) * cos(deg2rad($to['lat'])) * sin($dLng / 2) * sin($dLng / 2);
+
+        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     /**

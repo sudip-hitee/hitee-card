@@ -21,28 +21,34 @@ class RoutePathApiTest extends TestCase
         config(['services.osrm.path_cache_ttl' => 0]);
 
         Http::preventStrayRequests();
-        Http::fake([
-            'osrm.test/*' => Http::response([
+        Http::fake(function ($request) {
+            if (! preg_match('#/route/v1/driving/([^?]+)#', $request->url(), $matches)) {
+                return Http::response(['code' => 'Bad'], 400);
+            }
+
+            $points = array_map(
+                fn ($pair) => array_map('floatval', explode(',', $pair)),
+                explode(';', urldecode($matches[1]))
+            );
+            $a = $points[0];
+            $b = $points[count($points) - 1];
+            $mid = [($a[0] + $b[0]) / 2 + 0.005, ($a[1] + $b[1]) / 2 + 0.005];
+
+            return Http::response([
                 'code' => 'Ok',
                 'routes' => [[
-                    'distance' => 4000,
-                    'duration' => 600,
+                    'distance' => 2000,
+                    'duration' => 300,
                     'geometry' => [
                         'type' => 'LineString',
-                        'coordinates' => [
-                            [85.3000, 27.7000],
-                            [85.3050, 27.7050],
-                            [85.3100, 27.7100],
-                            [85.3200, 27.7200],
-                        ],
+                        'coordinates' => [$a, $mid, $b],
                     ],
                     'legs' => [
-                        ['distance' => 1500, 'duration' => 240],
-                        ['distance' => 2500, 'duration' => 360],
+                        ['distance' => 2000, 'duration' => 300],
                     ],
                 ]],
-            ]),
-        ]);
+            ]);
+        });
     }
 
     private function createRoutedBus(): array
@@ -92,10 +98,11 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.current_position.heading', 91.25)
             ->assertJsonPath('content.current_position.speed', 24.5);
 
-        $this->assertCount(4, $response->json('content.route.path.coordinates'));
-        $this->assertSame(1.5, $response->json('content.route.path.legs.0.distance_km'));
-        $this->assertSame(27.705, $response->json('content.route.path.coordinates.1.latitude'));
-        $this->assertSame(85.305, $response->json('content.route.path.coordinates.1.longitude'));
+        $this->assertCount(5, $response->json('content.route.path.coordinates'));
+        $this->assertEquals(2.0, $response->json('content.route.path.legs.0.distance_km'));
+        $this->assertEquals(2.0, $response->json('content.route.path.legs.1.distance_km'));
+        $this->assertEqualsWithDelta(27.71, $response->json('content.route.path.coordinates.1.latitude'), 0.0001);
+        $this->assertEqualsWithDelta(85.31, $response->json('content.route.path.coordinates.1.longitude'), 0.0001);
     }
 
     public function test_bus_details_fall_back_to_marked_straight_line_path_without_routing(): void
@@ -132,7 +139,7 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.source', 'road')
             ->assertJsonPath('content.distance_km', 4);
 
-        $this->assertCount(4, $response->json('content.coordinates'));
+        $this->assertCount(5, $response->json('content.coordinates'));
     }
 
     public function test_route_details_include_road_following_path(): void
@@ -148,7 +155,7 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.path.distance_km', 4);
 
         $this->assertCount(3, $response->json('content.stops'));
-        $this->assertCount(4, $response->json('content.path.coordinates'));
+        $this->assertCount(5, $response->json('content.path.coordinates'));
     }
 
     public function test_route_finder_uses_road_leg_distances(): void
@@ -172,8 +179,9 @@ class RoutePathApiTest extends TestCase
         $this->assertSame('road', $geometry['source']);
         $this->assertNotEmpty($geometry['coordinates']);
 
-        // One call for the cache refresh, one for the leg geometry.
-        Http::assertSentCount(2);
+        // Two leg calls for the cache refresh metadata, two more resolving
+        // the leg geometry (caching is disabled in tests).
+        Http::assertSentCount(4);
     }
 
     public function test_web_route_path_preview_returns_road_coordinates(): void
@@ -192,6 +200,69 @@ class RoutePathApiTest extends TestCase
             ->assertJsonPath('content.source', 'road')
             ->assertJsonPath('content.distance_km', 4);
 
-        $this->assertCount(4, $response->json('content.coordinates'));
+        $this->assertCount(5, $response->json('content.coordinates'));
+    }
+
+    public function test_route_path_requests_each_stop_pair_as_an_isolated_two_point_leg(): void
+    {
+        $this->enableRouting();
+        [, $route] = $this->createRoutedBus();
+
+        $this->getJson('/api/routes/'.$route->id);
+
+        // Every routing request must carry exactly one stop pair — feeding the
+        // whole sequence to one multi-waypoint request lets one-way and turn
+        // restrictions at intermediate stops drag the line into detours no
+        // vehicle actually drives.
+        Http::assertSent(function ($request) {
+            if (! preg_match('#/route/v1/driving/([^?]+)#', $request->url(), $matches)) {
+                return true;
+            }
+
+            return substr_count($matches[1], ';') === 1;
+        });
+        Http::assertSentCount(2);
+    }
+
+    public function test_route_path_degrades_a_failed_leg_to_a_straight_segment_without_losing_the_route(): void
+    {
+        config(['services.osrm.base_url' => 'https://osrm.test']);
+        config(['services.osrm.path_cache_ttl' => 0]);
+
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            // Fail only the first pair (Stop A -> Stop B).
+            if (str_contains($request->url(), '85.3,27.7;85.31,27.71')) {
+                return Http::response(['code' => 'Error'], 500);
+            }
+
+            return Http::response([
+                'code' => 'Ok',
+                'routes' => [[
+                    'distance' => 2000,
+                    'duration' => 300,
+                    'geometry' => [
+                        'type' => 'LineString',
+                        'coordinates' => [[85.31, 27.71], [85.315, 27.715], [85.32, 27.72]],
+                    ],
+                    'legs' => [['distance' => 2000, 'duration' => 300]],
+                ]],
+            ]);
+        });
+        [, $route] = $this->createRoutedBus();
+
+        $response = $this->getJson('/api/routes/'.$route->id);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('content.path.source', 'road');
+
+        // The failed leg still occupies its slot (haversine, no duration) so
+        // leg indexes continue to align with the stop sequence, and the
+        // healthy leg contributes its road distance.
+        $legs = $response->json('content.path.legs');
+        $this->assertCount(2, $legs);
+        $this->assertNull($legs[0]['duration_min']);
+        $this->assertEquals(2.0, $legs[1]['distance_km']);
+        $this->assertGreaterThan(0.5, $legs[0]['distance_km']);
     }
 }

@@ -7,9 +7,9 @@ use App\Models\ExternalTransitRoute;
 use App\Models\ExternalTransitStop;
 use App\Models\Route;
 use App\Models\Stop;
+use App\Services\RoutingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 
 class TransitMapController extends Controller
@@ -160,38 +160,33 @@ class TransitMapController extends Controller
 
     /**
      * Route the ordered stops through the OSRM road network; fall back to
-     * straight stop-to-stop segments when routing is unavailable.
+     * straight stop-to-stop segments when routing is unavailable. Delegates
+     * to the shared per-leg routing so intermediate stops cannot pull the
+     * path into phantom one-way detours.
      *
      * @return array{coordinates: array<int, mixed>, source: string}
      */
     private function roadGeometry($stops): array
     {
         $fallback = $stops->map(fn ($stop) => [$stop['longitude'], $stop['latitude']])->values()->all();
-        $osrmBase = rtrim((string) config('services.osrm.base_url', ''), '/');
 
-        if ($osrmBase === '' || count($fallback) < 2) {
+        if (count($fallback) < 2) {
             return ['coordinates' => $fallback, 'source' => 'straight_line'];
         }
 
-        $waypoints = $stops->map(fn ($stop) => $stop['longitude'].','.$stop['latitude']);
-        if ($waypoints->count() > 40) {
-            $step = (int) ceil($waypoints->count() / 40);
-            $waypoints = $waypoints->filter(fn ($v, $i) => $i % $step === 0 || $i === $waypoints->count() - 1)->values();
-        }
+        $points = $stops->map(fn ($stop) => [
+            'lat' => (float) $stop['latitude'],
+            'lng' => (float) $stop['longitude'],
+        ])->values()->all();
 
-        try {
-            $response = Http::timeout((float) config('services.osrm.timeout', 4))
-                ->get($osrmBase.'/route/v1/driving/'.$waypoints->implode(';'), [
-                    'geometries' => 'geojson',
-                    'overview' => 'full',
-                ]);
-
-            $coordinates = $response->json('routes.0.geometry.coordinates');
-            if ($response->ok() && $response->json('code') === 'Ok' && is_array($coordinates) && count($coordinates) >= 2) {
-                return ['coordinates' => $coordinates, 'source' => 'road_network'];
-            }
-        } catch (\Throwable) {
-            // fall through to straight-line fallback
+        $road = app(RoutingService::class)->routeThrough($points);
+        if ($road !== null && count($road['coordinates'] ?? []) >= 2) {
+            return [
+                'coordinates' => collect($road['coordinates'])
+                    ->map(fn ($coordinate) => [$coordinate['longitude'], $coordinate['latitude']])
+                    ->values()->all(),
+                'source' => 'road_network',
+            ];
         }
 
         return ['coordinates' => $fallback, 'source' => 'straight_line'];
